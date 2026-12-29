@@ -211,3 +211,28 @@ input[type="color"] { width: 34px; padding: 2px; cursor: pointer; }
 .leaflet-container .leaflet-control-attribution a { color: var(--text); text-decoration: underline; }
 .leaflet-touch .leaflet-bar, .leaflet-bar { border: 1px solid var(--line); border-radius: 0; }
 .leaflet-bar a, .leaflet-bar a:hover, .leaflet-bar a.leaflet-disabled { background: var(--raised); color: var(--text); border-color: var(--line); border-radius: 0 !important; }
+
+/* Wiki guide */
+.guide { margin-top: 18px; overflow-wrap: anywhere; }
+.guide section > :not(.group-head) { margin-top: 8px; }
+.guide h4, .guide h5 { margin: 14px 0 6px; font-size: 12px; }
+.guide :is(ul, ol):not(.gallery) { padding-left: 18px; list-style: disc; }
+.guide ol { list-style: decimal; }
+.guide li { padding: 1px 0; }
+.guide li:has(> .gallery) { list-style: none; }
+.guide .table { overflow-x: auto; overflow-wrap: normal; }
+.guide table { border-collapse: collapse; }
+.guide :is(th, td) { padding: 5px 10px; border: 1px solid var(--line); text-align: left; vertical-align: middle; }
+.guide th { background: var(--head); }
+.guide img { display: block; max-width: 100%; height: auto; }
+.guide td img, .guide th img { max-height: 56px; width: auto; }
+.guide blockquote { margin: 0; padding-left: 10px; border-left: 2px solid var(--line); color: var(--muted); }
+.guide .gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; list-style: none; }
+.guide .gallery img { width: 100%; }
+.gallerytext { margin-top: 3px; color: var(--muted); font-size: 11px; }
+.guide .source { margin-top: 18px; font-size: 11px; }
+.picture { display: block; max-width: 100%; min-height: 0; padding: 0; background: none; cursor: zoom-in; }
+.enlarged { max-width: none; max-height: none; overflow: hidden; padding: 0; border: 1px solid var(--line); background: var(--ground); cursor: zoom-out; }
+.enlarged::backdrop { background: #000000b8; }
+.guide .enlarged img { max-width: 96vw; max-height: 92vh; }
+.missing { display: grid; place-items: center; min-height: 56px; padding: 6px; border: 1px dashed var(--line); font-size: 11px; text-align: center; }

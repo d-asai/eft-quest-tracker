@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import type { Mode, Named, Quest } from "../shared/types";
 import { questName } from "./format";
 import { ObjectiveList } from "./ObjectiveList";
+import { WikiGuide } from "./WikiGuide";
 
 interface Props {
   mode: Mode;
@@ -46,6 +47,7 @@ export function QuestDetails({ mode, quest, onShow }: Props) {
           <button onClick={() => setStatus("removed")}>Remove from list</button>
         </div>
         <p className="muted hint">The game logs do not record objective progress, so tick objectives off yourself.</p>
+        {quest.wikiLink && <WikiGuide key={quest.id} mode={mode} questId={quest.id} link={quest.wikiLink} />}
       </div>
     </section>
   );

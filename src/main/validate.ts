@@ -45,6 +45,7 @@ const LINKS = [
   "https://tarkov.dev/",
   "https://github.com/the-hideout/tarkov-dev-svg-maps",
   "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+  "https://www.fandom.com/licensing",
 ];
 
 /** The only pages the app opens, always in the normal browser. */

@@ -1,6 +1,7 @@
 import { EventEmitter } from "node:events";
 import path from "node:path";
 import { findTask, QuestWatcher } from "../../quest-watcher.mjs";
+import { getWikiPage } from "../../tarkov-api.mjs";
 import { localTime } from "../shared/corrections";
 import { MODES, type AppState, type ManualStatus, type MapSpots, type Mode, type Named, type TaskOption } from "../shared/types";
 import { findLogsDir, hasSessions } from "./find-logs";
@@ -154,6 +155,12 @@ export class Tracker extends EventEmitter {
   getItemMaps(mode: Mode, itemIds: string[]): Named[] | null {
     const data = this.#mapData[mode];
     return data ? findItemMaps(data, itemIds) : null;
+  }
+
+  async getWikiPage(mode: Mode, questId: string): Promise<string> {
+    const link = findTask(this.#tasks, { mode, taskId: questId })?.wikiLink;
+    if (!link) throw new Error("This quest has no wiki page");
+    return getWikiPage(link, { cacheDir: this.cacheDir });
   }
 
   setWipeDate(mode: Mode, date: string): void {

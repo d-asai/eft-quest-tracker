@@ -124,6 +124,8 @@ export interface TrackerApi {
   getMapSpots(mode: Mode, mapId: string, itemIds: string[]): Promise<MapSpots | null>;
   /** Maps where any of these items lies around loose. Null while the map data has not been loaded. */
   getItemMaps(mode: Mode, itemIds: string[]): Promise<Named[] | null>;
+  /** The HTML of the quest's wiki page. Fails when it cannot be loaded. */
+  getWikiPage(mode: Mode, questId: string): Promise<string>;
   listTasks(mode: Mode): Promise<TaskOption[]>;
   retryData(): Promise<void>;
 }

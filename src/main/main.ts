@@ -56,6 +56,7 @@ function start(): void {
   handle(CHANNELS.listTasks, (mode) => tracker.listTasks(asMode(mode)));
   handle(CHANNELS.getMapSpots, (mode, mapId, itemIds) => tracker.getMapSpots(asMode(mode), asId(mapId), asIds(itemIds)));
   handle(CHANNELS.getItemMaps, (mode, itemIds) => tracker.getItemMaps(asMode(mode), asIds(itemIds)));
+  handle(CHANNELS.getWikiPage, (mode, id) => tracker.getWikiPage(asMode(mode), asId(id)));
   handle(CHANNELS.retryData, () => tracker.loadTasks());
   handle(CHANNELS.setWipeDate, (mode, date) => tracker.setWipeDate(asMode(mode), asWipeDate(date)));
   handle(CHANNELS.setQuestStatus, (mode, id, status) => tracker.setQuestStatus(asMode(mode), asId(id), asManualStatus(status)));

@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "vitest";
 import { fetchTasks } from "./quest-watcher.mjs";
-import { getData } from "./tarkov-api.mjs";
+import { getData, getWikiPage } from "./tarkov-api.mjs";
 
 const HOUR = 60 * 60 * 1000;
 
@@ -41,6 +41,21 @@ test("falls back to an old cache when the API is down, and fails without one", a
   assert.equal(api.stale, 0);
   assert.equal((await read(100)).value, "first");
   assert.equal(api.stale, 1);
+});
+
+test("loads a wiki page by its link, and nothing from elsewhere", async (t) => {
+  const { cacheDir } = await setup(t);
+  const asked = [];
+  const answer = { parse: { text: "<p>Guide</p>" } };
+  const fetch = async (url) => (asked.push(new URL(url)), Response.json(answer));
+  const link = "https://escapefromtarkov.fandom.com/wiki/What%3F_-_Part_1";
+  assert.equal(await getWikiPage(link, { cacheDir, fetch }), "<p>Guide</p>");
+  assert.equal(await getWikiPage(link, { cacheDir, fetch }), "<p>Guide</p>");
+  assert.equal(asked.length, 1);
+  assert.equal(asked[0].searchParams.get("page"), "What?_-_Part_1");
+  assert.throws(() => getWikiPage("https://example.com/wiki/Debut", { cacheDir, fetch }), /Not a wiki page/);
+  delete answer.parse;
+  await assert.rejects(getWikiPage("https://escapefromtarkov.fandom.com/wiki/Gone", { cacheDir, fetch }), /No data/);
 });
 
 test("replaces a damaged cache file", async (t) => {

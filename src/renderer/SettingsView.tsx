@@ -77,7 +77,13 @@ export function SettingsView({ state, theme, onTheme }: Props) {
                   }}
                 />
               </label>
-              <input type="color" aria-label="Pick any colour" title="Pick any colour" value={theme.accent} onChange={(event) => setAccent(event.target.value)} />
+              <input
+                type="color"
+                aria-label="Pick any colour"
+                title="Pick any colour"
+                value={theme.accent}
+                onChange={(event) => setAccent(event.target.value)}
+              />
             </div>
             <p>Background</p>
             <Swatches colours={BACKGROUNDS} chosen={theme.background} onChoose={(background) => onTheme({ ...theme, background })} />
@@ -104,6 +110,10 @@ export function SettingsView({ state, theme, onTheme }: Props) {
           <div className="panel-body">
             <p>
               Quest, item and map data from <Link to="https://tarkov.dev/">tarkov.dev</Link>.
+            </p>
+            <p>
+              Quest guides and their pictures from the <Link to="https://escapefromtarkov.fandom.com/wiki/">Escape from Tarkov Wiki</Link>,{" "}
+              <Link to="https://www.fandom.com/licensing">CC BY-NC-SA</Link>. Non-commercial use only.
             </p>
             <p>
               Map drawings by Shebuka and the contributors of <Link to="https://github.com/the-hideout/tarkov-dev-svg-maps">tarkov-dev-svg-maps</Link>,{" "}

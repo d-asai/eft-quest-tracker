@@ -11,6 +11,7 @@ export const CHANNELS = {
   setPacked: "tracker:set-packed",
   getMapSpots: "tracker:get-map-spots",
   getItemMaps: "tracker:get-item-maps",
+  getWikiPage: "tracker:get-wiki-page",
   listTasks: "tracker:list-tasks",
   retryData: "tracker:retry-data",
 } as const satisfies Record<Exclude<keyof TrackerApi, "onState">, string>;
