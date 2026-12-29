@@ -50,6 +50,9 @@ export interface Quest {
   /** Null when tarkov.dev has no details for this ID. */
   name: string | null;
   trader: string;
+  /** Pictures from tarkov.dev. Empty when it has none. */
+  traderImage: string;
+  image: string;
   wikiLink: string;
   /** Empty when the quest is not tied to a map. */
   maps: Named[];
@@ -96,6 +99,13 @@ export interface TaskOption {
   faction: string;
 }
 
+/** An item as it looks in the stash. The size is in slots. */
+export interface ItemPicture {
+  url: string;
+  width: number;
+  height: number;
+}
+
 /** Where the asked-for items are used and found on one map. */
 export interface MapSpots {
   mapId: string;
@@ -106,6 +116,7 @@ export interface MapSpots {
   /** Other maps where an item lies around loose, by item ID. */
   elsewhere: Record<string, string[]>;
   wikiLinks: Record<string, string>;
+  pictures: Record<string, ItemPicture>;
 }
 
 /** Everything the window can ask the main process to do. */

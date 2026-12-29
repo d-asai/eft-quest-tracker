@@ -22,7 +22,7 @@ function createWindow(): void {
     autoHideMenuBar: true,
     // The page draws the title bar. Windows still draws the buttons, so snapping and maximising work as usual.
     titleBarStyle: "hidden",
-    titleBarOverlay: { color: "#00000000", symbolColor: "#a0a0a6", height: 34 },
+    titleBarOverlay: { color: "#00000000", symbolColor: "#a0a0a6", height: 38 },
     webPreferences: {
       preload: path.join(outDir, "preload", "preload.cjs"),
       contextIsolation: true,

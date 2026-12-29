@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { Mode, Quest } from "../shared/types";
 import { progress, questName } from "./format";
+import { GameImage } from "./GameImage";
 
 interface Props {
   mode: Mode;
@@ -45,6 +46,7 @@ export function QuestList({ mode, active, corrected, selectedId, onSelect, onAdd
           {shown.map((quest) => (
             <li key={quest.id}>
               <button className="quest" aria-current={quest.id === selectedId} onClick={() => onSelect(quest.id)}>
+                <GameImage className="face" source={quest.traderImage} />
                 <span className="quest-name">{questName(quest)}</span>
                 <span className="quest-progress">{progress(quest)}</span>
                 <span className="muted">

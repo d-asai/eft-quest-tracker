@@ -3,7 +3,8 @@ import { buildModeState } from "./mode-state";
 
 const details = {
   name: "Quest",
-  trader: { name: "Prapor" },
+  trader: { name: "Prapor", imageLink: "https://assets.tarkov.dev/prapor.webp" },
+  taskImageLink: "https://assets.tarkov.dev/quest.webp",
   wikiLink: "https://escapefromtarkov.fandom.com/wiki/Quest",
   objectives: [
     { id: "o1", type: "visit", description: "Go", optional: false, maps: [{ id: "customs", name: "Customs" }] },
@@ -27,8 +28,8 @@ test("combines logged quests, corrections and ticks", () => {
     (id) => (id === "added" ? undefined : details),
   );
   expect(state.active.map((quest) => quest.id)).toEqual(["added", "logged"]);
-  expect(state.active[0]).toMatchObject({ name: null, manual: true, objectives: [] });
-  expect(state.active[1]).toMatchObject({ name: "Quest", trader: "Prapor", manual: false });
+  expect(state.active[0]).toMatchObject({ name: null, manual: true, objectives: [], traderImage: "", image: "" });
+  expect(state.active[1]).toMatchObject({ name: "Quest", trader: "Prapor", manual: false, traderImage: "https://assets.tarkov.dev/prapor.webp", image: "https://assets.tarkov.dev/quest.webp" });
   expect(state.active[1]!.maps.map((map) => map.name)).toEqual(["Customs", "Woods"]);
   expect(state.active[1]!.objectives.map((o) => [o.done, o.count])).toEqual([[true, 1], [false, 5]]);
   expect(state.corrected.map((quest) => [quest.id, quest.status])).toEqual([["finished-by-hand", "completed"]]);

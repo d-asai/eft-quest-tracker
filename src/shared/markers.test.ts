@@ -13,7 +13,7 @@ const objective = (fields: Partial<Objective>): Objective => ({
   markerItem: null, questItem: null, foundInRaid: false, zones: [], locations: [], done: false, ...fields,
 });
 const quest: Quest = {
-  id: "q", name: "Quest", trader: "", wikiLink: "", maps: [customs], status: "active", manual: false, since: "2026-12-10",
+  id: "q", name: "Quest", trader: "", traderImage: "", image: "", wikiLink: "", maps: [customs], status: "active", manual: false, since: "2026-12-10",
   objectives: [
     objective({ id: "mark", description: "Mark it", markerItem: { id: "m1", name: "Marker" }, zones: [{ mapId: "customs", position: at(1), outline: [at(0), at(2)] }, { mapId: "woods", position: at(9), outline: [] }] }),
     objective({ id: "find", type: "findQuestItem", questItem: { id: "x1", name: "Folder" }, requiredKeys: [[key]], locations: [{ mapId: "customs", position: at(3) }, { mapId: "customs", position: at(4) }] }),
@@ -31,7 +31,7 @@ const data = keepMapData(
     woods: { id: "woods", name: "woods Name", normalizedName: "woods", locks: [], lootLoose: [{ position: at(1), items: ["k1"] }] },
   },
   { "woods Name": "Woods" },
-  { k1: { wikiLink: "https://escapefromtarkov.fandom.com/wiki/Key_1" }, i1: { wikiLink: null } },
+  { k1: { wikiLink: "https://escapefromtarkov.fandom.com/wiki/Key_1" }, i1: { wikiLink: null, gridImageLink: "https://assets.tarkov.dev/i1.webp", width: 1, height: 2 } },
 );
 const spots = findSpots(data, "customs", ["k1", "i1"])!;
 
@@ -40,6 +40,7 @@ test("finds only the doors and spawns of the asked-for items", () => {
   expect(spots.spawns.map((spawn) => spawn.itemId)).toEqual(["i1", "k1"]);
   expect(spots.elsewhere).toEqual({ k1: ["Woods"] });
   expect(spots.wikiLinks).toEqual({ k1: "https://escapefromtarkov.fandom.com/wiki/Key_1" });
+  expect(spots.pictures).toEqual({ i1: { url: "https://assets.tarkov.dev/i1.webp", width: 1, height: 2 } });
   expect(findSpots(data, "missing", ["k1"])).toBeNull();
   expect(findItemMaps(data, ["k1"]).map((map) => map.id)).toEqual(["customs", "woods"]);
   expect(findItemMaps(data, ["x"])).toEqual([]);

@@ -11,6 +11,7 @@ extraFiles:
   - { from: src/renderer/maps/LICENSE.md, to: licenses/maps-LICENSE.md }
   - { from: src/renderer/maps/README.md, to: licenses/maps-README.md }
   - { from: src/data/LICENSE-tarkov-dev.txt, to: licenses/tarkov-dev-LICENSE.txt }
+  - { from: node_modules/@fontsource/chakra-petch/LICENSE, to: licenses/chakra-petch-LICENSE.txt }
   - { from: node_modules/leaflet/LICENSE, to: licenses/leaflet-LICENSE.txt }
   - { from: node_modules/react/LICENSE, to: licenses/react-LICENSE.txt }
 electronLanguages: en-US

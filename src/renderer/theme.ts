@@ -56,7 +56,6 @@ export function applyTheme(theme: Theme): void {
   const { style, dataset } = document.documentElement;
   style.setProperty("--accent", theme.accent);
   style.setProperty("--accent-text", readableOn(theme.background, theme.accent));
-  style.setProperty("--on-accent", contrast(theme.accent, "#ffffff") > contrast(theme.accent, "#0e0e10") ? "#ffffff" : "#0e0e10");
   style.setProperty("--ground", theme.background);
   dataset.rainbow = String(theme.rainbow);
 }

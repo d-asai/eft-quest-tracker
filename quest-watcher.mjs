@@ -248,7 +248,7 @@ export async function fetchTasks(gameMode, options) {
       {
         ...task,
         name: taskText[task.name] ?? task.id,
-        trader: trader(task.trader),
+        trader: { ...trader(task.trader), imageLink: traders[task.trader]?.imageLink },
         objectives: task.objectives.map((/** @type {any} */ objective) => ({
           ...objective,
           description: taskText[objective.description] ?? "",

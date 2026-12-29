@@ -245,7 +245,7 @@ const MAX_NAME_WIDTH = 230;
 let measure: CanvasRenderingContext2D | null = null;
 function textWidth(value: string, size: number): number {
   measure ??= document.createElement("canvas").getContext("2d")!;
-  measure.font = `600 ${size}px Verdana, "Segoe UI", sans-serif`;
+  measure.font = `600 ${size}px "Chakra Petch", Bahnschrift, sans-serif`;
   return measure.measureText(value).width;
 }
 

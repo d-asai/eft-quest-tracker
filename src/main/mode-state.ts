@@ -25,6 +25,8 @@ export function buildModeState(
       id,
       name: details?.name ?? null,
       trader: details?.trader.name ?? "",
+      traderImage: details?.trader.imageLink ?? "",
+      image: details?.taskImageLink ?? "",
       wikiLink: details?.wikiLink ?? "",
       maps: uniqueById((details?.objectives ?? []).flatMap((o: any) => o.maps)),
       objectives: (details?.objectives ?? []).map((o: any) => ({

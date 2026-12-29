@@ -6,6 +6,7 @@ import type { MapConfig } from "../shared/map-geometry";
 import { buildMarkers, lootEntries, questRef, type MapMarker } from "../shared/markers";
 import type { MapSpots, Mode, ModeState, Named, Objective, Quest } from "../shared/types";
 import { questName } from "./format";
+import { ItemSlot } from "./ItemSlot";
 import { MapPane } from "./MapPane";
 import { ObjectiveList } from "./ObjectiveList";
 
@@ -69,7 +70,7 @@ function RaidPlan({ mode, state, map, questId, onRaid, tab, onTab }: RaidPlanPro
   const [selected, setSelected] = useState<string | null>(questId && questRef(questId));
   const list = useMemo(() => buildChecklist(state.active, map.id, state.packed, state.wipeDate), [state, map.id]);
 
-  const itemIds = [...new Set(lootEntries(list).flatMap((entry) => entry.items.map((item) => item.id)))].sort().join();
+  const itemIds = [...new Set([...list.bring, ...list.findHere, ...list.handIn].flatMap((entry) => entry.items.map((item) => item.id)))].sort().join();
   const spots = useSpots(mode, map.id, itemIds);
   const markers = useMemo(() => buildMarkers(list, spots, map.id), [list, spots, map.id]);
   const config = (mapConfigs as unknown as MapConfig[]).find(({ names }) => spots && names.includes(spots.mapName));
@@ -95,20 +96,25 @@ function RaidPlan({ mode, state, map, questId, onRaid, tab, onTab }: RaidPlanPro
             {entries.filter((entry) => entry.have).length}/{entries.length}
           </span>
         </h3>
-        <ul>
+        <ul className="stash">
           {entries.map((entry) => (
-            <Entry
+            <ItemSlot
               key={entry.id}
-              mode={mode}
-              map={map}
               entry={entry}
-              spots={spots}
-              markers={markers}
+              picture={spots?.pictures[entry.items[0]?.id ?? ""]}
               selected={entry.id === selected}
               onSelect={() => select(entry.id)}
+              onHave={(have) => setHave(mode, entry, have)}
             />
           ))}
         </ul>
+        {entries
+          .filter((entry) => entry.id === selected)
+          .map((entry) => (
+            <ul key={entry.id} className="picked">
+              <Entry mode={mode} map={map} entry={entry} spots={spots} markers={markers} />
+            </ul>
+          ))}
       </>
     );
 
@@ -160,7 +166,7 @@ function RaidPlan({ mode, state, map, questId, onRaid, tab, onTab }: RaidPlanPro
                   </button>
                 )}
               </div>
-              <p className="muted">Click an item to see it on the map.</p>
+              <p className="muted">Click an item to see what it is for and where it is.</p>
               {list.bring.length === 0 && <p>Your quests here need no keys, markers or other items.</p>}
               {BRING_GROUPS.map(([kind, title]) => (
                 <div key={kind}>
@@ -219,7 +225,7 @@ function RaidPlan({ mode, state, map, questId, onRaid, tab, onTab }: RaidPlanPro
       </section>
 
       {config ? (
-        <MapPane config={config} markers={markers} selected={selected} />
+        <MapPane config={config} markers={markers} selected={markers.some((marker) => marker.refs.includes(selected ?? "")) ? selected : null} />
       ) : (
         <div className="panel map-pane no-map">
           {spots ? (
@@ -338,15 +344,16 @@ interface EntryProps {
   entry: ChecklistEntry;
   spots: MapSpots | null;
   markers: MapMarker[];
-  selected: boolean;
-  onSelect(): void;
+  selected?: boolean;
+  /** Set where clicking the name shows the entry on the map. */
+  onSelect?(): void;
   /** Set where the entry is listed under its quest: says what it is for instead of naming the quest. */
   inQuest?: boolean;
 }
 
 const PURPOSE: Record<EntryKind, string> = { key: "key", marker: "bring", plant: "bring", use: "bring", questItem: "quest item", handIn: "hand in" };
 
-function Entry({ mode, map, entry, spots, markers, selected, onSelect, inQuest }: EntryProps) {
+function Entry({ mode, map, entry, spots, markers, selected = false, onSelect, inQuest }: EntryProps) {
   const onMap = markers.some((marker) => marker.refs.includes(entry.id));
   const [first, ...others] = entry.items;
   const folded = entry.items.length > MAX_SHOWN;
@@ -375,6 +382,7 @@ function Entry({ mode, map, entry, spots, markers, selected, onSelect, inQuest }
     entry.foundInRaid && "found in raid",
     entry.optional && "optional",
     spots && entry.kind !== "questItem" && spawnNote(map, entry, spots),
+    entry.kind === "questItem" && !inQuest && !entry.have && !onMap && `not on the ${map.name} map`,
   ];
 
   return (
@@ -383,9 +391,9 @@ function Entry({ mode, map, entry, spots, markers, selected, onSelect, inQuest }
         type="checkbox"
         aria-label={`I have ${entry.label}`}
         checked={entry.have}
-        onChange={(event) => void window.tracker.setPacked(mode, [{ id: entry.id, count: entry.count }], event.target.checked)}
+        onChange={(event) => setHave(mode, entry, event.target.checked)}
       />
-      {onMap ? (
+      {onMap && onSelect ? (
         <button className="link entry-name" aria-pressed={selected} onClick={onSelect}>
           {name}
         </button>
@@ -393,7 +401,7 @@ function Entry({ mode, map, entry, spots, markers, selected, onSelect, inQuest }
         <span className="entry-name">{name}</span>
       )}
       <div>{!folded && entry.items.map((item) => <div key={item.id}>{wiki(item)}</div>)}</div>
-      {!entry.have && (
+      {!(entry.have && inQuest) && (
         <>
           {folded && (
             <details>
@@ -413,6 +421,9 @@ function Entry({ mode, map, entry, spots, markers, selected, onSelect, inQuest }
     </li>
   );
 }
+
+const setHave = (mode: Mode, entry: ChecklistEntry, have: boolean) =>
+  void window.tracker.setPacked(mode, [{ id: entry.id, count: entry.count }], have);
 
 /** Loose spawns leave out containers and Scav pockets, so the wiki is the next place to look. */
 function spawnNote(map: Named, entry: ChecklistEntry, spots: MapSpots): string {

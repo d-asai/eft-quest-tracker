@@ -28,6 +28,8 @@ const quest = (name: string, ...objectives: Objective[]): Quest => ({
   id: name,
   name,
   trader: "Prapor",
+  traderImage: "",
+  image: "",
   wikiLink: "",
   maps: [],
   objectives,

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import type { Mode, Named, Quest } from "../shared/types";
 import { questName } from "./format";
+import { GameImage } from "./GameImage";
 import { ObjectiveList } from "./ObjectiveList";
 import { WikiGuide } from "./WikiGuide";
 
@@ -18,18 +19,24 @@ export function QuestDetails({ mode, quest, onShow }: Props) {
     <section className="panel details" aria-label="Quest details">
       <h2 className="panel-head">quest</h2>
       <div className="panel-body">
-        <h1>{questName(quest)}</h1>
-        <p className="muted">
-          {[quest.trader, quest.manual ? `added by you ${quest.since.slice(0, 16)}` : `started ${quest.since.slice(0, 16)}`].filter(Boolean).join(" · ")}
-          {quest.wikiLink && (
-            <>
-              {" · "}
-              <a href={quest.wikiLink} target="_blank" rel="noreferrer">
-                Wiki page
-              </a>
-            </>
-          )}
-        </p>
+        <div className="banner">
+          {quest.image && <GameImage className="scene" source={quest.image} />}
+          {quest.traderImage && <GameImage className="face" source={quest.traderImage} />}
+          <div>
+            <h1>{questName(quest)}</h1>
+            <p className="muted">
+              {[quest.trader, quest.manual ? `added by you ${quest.since.slice(0, 16)}` : `started ${quest.since.slice(0, 16)}`].filter(Boolean).join(" · ")}
+              {quest.wikiLink && (
+                <>
+                  {" · "}
+                  <a href={quest.wikiLink} target="_blank" rel="noreferrer">
+                    Wiki page
+                  </a>
+                </>
+              )}
+            </p>
+          </div>
+        </div>
         {quest.name !== null && <WhereToGo mode={mode} quest={quest} onShow={onShow} />}
 
         {quest.name === null ? (

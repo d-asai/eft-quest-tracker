@@ -109,7 +109,7 @@ export function SettingsView({ state, theme, onTheme }: Props) {
           <h2 className="panel-head">credits</h2>
           <div className="panel-body">
             <p>
-              Quest, item and map data from <Link to="https://tarkov.dev/">tarkov.dev</Link>.
+              Quest, item and map data, and pictures of traders, quests and items, from <Link to="https://tarkov.dev/">tarkov.dev</Link>. The pictures belong to Battlestate Games.
             </p>
             <p>
               Quest guides and their pictures from the <Link to="https://escapefromtarkov.fandom.com/wiki/">Escape from Tarkov Wiki</Link>,{" "}

@@ -1,10 +1,11 @@
-import type { MapSpots, Named } from "../shared/types";
+import type { ItemPicture, MapSpots, Named } from "../shared/types";
 
-/** Parts of tarkov.dev's "maps", "maps_en" and "items" data. */
+/** Parts of tarkov.dev's "maps", "maps_en", "items" and "tasks" data. */
 export interface MapData {
   maps: Record<string, any>;
   names: Record<string, string>;
   wikiLinks: Record<string, string>;
+  pictures: Record<string, ItemPicture>;
 }
 
 /** Keeps only what findSpots needs. The full data takes over 100 MB of memory. */
@@ -15,6 +16,9 @@ export function keepMapData(maps: Record<string, any>, names: Record<string, str
     ),
     names,
     wikiLinks: Object.fromEntries(Object.entries(items).flatMap(([id, item]) => (item.wikiLink ? [[id, item.wikiLink]] : []))),
+    pictures: Object.fromEntries(
+      Object.entries(items).flatMap(([id, { gridImageLink: url, width, height }]) => (url ? [[id, { url, width: width ?? 1, height: height ?? 1 }]] : [])),
+    ),
   };
 }
 
@@ -27,7 +31,7 @@ export function findItemMaps({ maps, names }: MapData, itemIds: string[]): Named
 }
 
 /** Locked doors and loose spawns of the given items. Only what tarkov.dev lists: nothing is guessed. */
-export function findSpots({ maps, names, wikiLinks }: MapData, mapId: string, itemIds: string[]): MapSpots | null {
+export function findSpots({ maps, names, wikiLinks, pictures }: MapData, mapId: string, itemIds: string[]): MapSpots | null {
   const map = maps[mapId];
   if (!map) return null;
   const wanted = new Set(itemIds);
@@ -49,9 +53,10 @@ export function findSpots({ maps, names, wikiLinks }: MapData, mapId: string, it
       spot.items.filter((id: string) => wanted.has(id)).map((itemId: string) => ({ itemId, position: spot.position })),
     ),
     elsewhere,
-    wikiLinks: Object.fromEntries(itemIds.flatMap((id) => {
-      const link = wikiLinks[id];
-      return link ? [[id, link]] : [];
-    })),
+    wikiLinks: pick(wikiLinks, itemIds),
+    pictures: pick(pictures, itemIds),
   };
 }
+
+const pick = <T>(source: Record<string, T>, ids: string[]): Record<string, T> =>
+  Object.fromEntries(ids.flatMap((id) => (source[id] ? [[id, source[id]]] : [])));
