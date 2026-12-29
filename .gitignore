@@ -1,0 +1,9 @@
+node_modules/
+dist/
+out/
+release/
+.cache/
+# Raw game logs can contain account IDs. Only redacted samples in fixtures/ may be committed.
+*.log
+Logs/
+log_*/

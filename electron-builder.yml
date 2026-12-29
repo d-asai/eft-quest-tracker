@@ -1,0 +1,25 @@
+appId: eft-quest-tracker
+productName: EFT Quest Tracker
+copyright: Free for non-commercial use. Maps by tarkov-dev-svg-maps, CC BY-NC-SA 4.0
+directories:
+  output: release
+# Everything the app needs is bundled into out/. Naming it here keeps logs, caches and test data out.
+files:
+  - out/**
+  - package.json
+extraFiles:
+  - { from: src/renderer/maps/LICENSE.md, to: licenses/maps-LICENSE.md }
+  - { from: src/renderer/maps/README.md, to: licenses/maps-README.md }
+  - { from: src/data/LICENSE-tarkov-dev.txt, to: licenses/tarkov-dev-LICENSE.txt }
+  - { from: node_modules/leaflet/LICENSE, to: licenses/leaflet-LICENSE.txt }
+  - { from: node_modules/react/LICENSE, to: licenses/react-LICENSE.txt }
+electronLanguages: en-US
+npmRebuild: false
+win:
+  target: nsis
+nsis:
+  # Installs for the current user only, so it needs no administrator rights.
+  oneClick: true
+  perMachine: false
+  artifactName: EFT-Quest-Tracker-Setup-${version}.${ext}
+publish: null

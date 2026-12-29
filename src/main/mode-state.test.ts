@@ -1,0 +1,44 @@
+import { expect, test } from "vitest";
+import { buildModeState } from "./mode-state";
+
+const details = {
+  name: "Quest",
+  trader: { name: "Prapor" },
+  wikiLink: "https://escapefromtarkov.fandom.com/wiki/Quest",
+  objectives: [
+    { id: "o1", type: "visit", description: "Go", optional: false, maps: [{ id: "customs", name: "Customs" }] },
+    { id: "o2", type: "shoot", description: "Fight", optional: true, count: 5, maps: [{ id: "customs", name: "Customs" }, { id: "woods", name: "Woods" }] },
+  ],
+};
+const started = (taskId: string, time: string) => ({ taskId, status: "started" as const, mode: "regular" as const, time });
+
+test("combines logged quests, corrections and ticks", () => {
+  const state = buildModeState(
+    [started("logged", "2026-12-10 10:00"), started("finished-by-hand", "2026-12-10 10:00")],
+    {
+      wipeDate: "",
+      quests: {
+        "finished-by-hand": { status: "completed", time: "2026-12-10 11:00" },
+        added: { status: "active", time: "2026-12-10 12:00" },
+      },
+      objectives: { logged: { o1: "2026-12-10 10:30" } },
+      packed: {},
+    },
+    (id) => (id === "added" ? undefined : details),
+  );
+  expect(state.active.map((quest) => quest.id)).toEqual(["added", "logged"]);
+  expect(state.active[0]).toMatchObject({ name: null, manual: true, objectives: [] });
+  expect(state.active[1]).toMatchObject({ name: "Quest", trader: "Prapor", manual: false });
+  expect(state.active[1]!.maps.map((map) => map.name)).toEqual(["Customs", "Woods"]);
+  expect(state.active[1]!.objectives.map((o) => [o.done, o.count])).toEqual([[true, 1], [false, 5]]);
+  expect(state.corrected.map((quest) => [quest.id, quest.status])).toEqual([["finished-by-hand", "completed"]]);
+});
+
+test("quests completed in the log are not listed as corrections", () => {
+  const state = buildModeState(
+    [{ taskId: "q", status: "finished", mode: "regular", time: "2026-12-10 12:00" }],
+    { wipeDate: "", quests: { q: { status: "removed", time: "2026-12-10 11:00" } }, objectives: {}, packed: {} },
+    () => details,
+  );
+  expect(state).toEqual({ active: [], corrected: [], packed: {}, wipeDate: "" });
+});

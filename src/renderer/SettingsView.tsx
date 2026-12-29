@@ -1,0 +1,136 @@
+import { useState } from "react";
+import { MODES, type AppState } from "../shared/types";
+import { MODE_NAMES } from "./format";
+import { ACCENTS, BACKGROUNDS, DEFAULT_THEME, parseColour, type Theme } from "./theme";
+
+interface Props {
+  state: AppState;
+  theme: Theme;
+  onTheme(theme: Theme): void;
+}
+
+export function SettingsView({ state, theme, onTheme }: Props) {
+  const [notFound, setNotFound] = useState(false);
+  const [hex, setHex] = useState(theme.accent.toUpperCase());
+  const setAccent = (accent: string) => {
+    setHex(accent.toUpperCase());
+    onTheme({ ...theme, accent });
+  };
+
+  return (
+    <main className="settings">
+      <div>
+        <section className="panel" aria-label="Logs">
+          <h2 className="panel-head">logs</h2>
+          <div className="panel-body">
+            <dl>
+              <dt>folder</dt>
+              <dd>{state.logsDir || "not set"}</dd>
+              <dt>status</dt>
+              <dd className={state.watching ? "accent" : ""}>{state.searching ? "looking for it" : state.watching ? "watching" : "not watching"}</dd>
+              <dt>last mode</dt>
+              <dd>{state.gameMode ? MODE_NAMES[state.gameMode] : "not seen yet"}</dd>
+            </dl>
+            {notFound && <p role="status">No Tarkov logs found in the usual places. Choose the folder yourself.</p>}
+            <div className="actions">
+              <button disabled={state.searching} onClick={() => void window.tracker.findLogsDir().then((found) => setNotFound(!found))}>
+                Find automatically
+              </button>
+              <button onClick={() => void window.tracker.chooseLogsDir().then(() => setNotFound(false))}>Choose folder</button>
+            </div>
+          </div>
+        </section>
+
+        <section className="panel" aria-label="Wipe dates">
+          <h2 className="panel-head">wipe dates</h2>
+          <div className="panel-body">
+            <p className="muted">Quests from before the date are ignored.</p>
+            {MODES.map((mode) => (
+              <label key={mode} className="row">
+                {MODE_NAMES[mode]} wipe date
+                <input type="date" defaultValue={state.modes[mode].wipeDate} onChange={(event) => void window.tracker.setWipeDate(mode, event.target.value)} />
+              </label>
+            ))}
+          </div>
+        </section>
+      </div>
+
+      <div>
+        <section className="panel" aria-label="Appearance">
+          <h2 className="panel-head">appearance</h2>
+          <div className="panel-body">
+            <p>Accent colour</p>
+            <Swatches colours={ACCENTS} chosen={theme.accent} onChoose={setAccent} />
+            <div className="row start">
+              <label>
+                Hex{" "}
+                <input
+                  className="hex"
+                  value={hex}
+                  maxLength={7}
+                  spellCheck={false}
+                  aria-invalid={parseColour(hex) === null}
+                  onChange={(event) => {
+                    setHex(event.target.value);
+                    const accent = parseColour(event.target.value);
+                    if (accent) onTheme({ ...theme, accent });
+                  }}
+                />
+              </label>
+              <input type="color" aria-label="Pick any colour" title="Pick any colour" value={theme.accent} onChange={(event) => setAccent(event.target.value)} />
+            </div>
+            <p>Background</p>
+            <Swatches colours={BACKGROUNDS} chosen={theme.background} onChoose={(background) => onTheme({ ...theme, background })} />
+            <hr />
+            <label className="check">
+              <input type="checkbox" checked={theme.rainbow} onChange={(event) => onTheme({ ...theme, rainbow: event.target.checked })} />
+              Rainbow top line
+            </label>
+            <div className="actions">
+              <button
+                onClick={() => {
+                  onTheme(DEFAULT_THEME);
+                  setHex(DEFAULT_THEME.accent.toUpperCase());
+                }}
+              >
+                Reset colours
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <section className="panel" aria-label="Credits">
+          <h2 className="panel-head">credits</h2>
+          <div className="panel-body">
+            <p>
+              Quest, item and map data from <Link to="https://tarkov.dev/">tarkov.dev</Link>.
+            </p>
+            <p>
+              Map drawings by Shebuka and the contributors of <Link to="https://github.com/the-hideout/tarkov-dev-svg-maps">tarkov-dev-svg-maps</Link>,{" "}
+              <Link to="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</Link>. Non-commercial use only.
+            </p>
+            <p className="muted">This app only reads the game's log files. It is not affiliated with Battlestate Games.</p>
+          </div>
+        </section>
+      </div>
+    </main>
+  );
+}
+
+function Swatches({ colours, chosen, onChoose }: { colours: [name: string, colour: string][]; chosen: string; onChoose(colour: string): void }) {
+  return (
+    <div className="swatches">
+      {colours.map(([name, colour]) => (
+        <button key={colour} aria-label={name} title={name} aria-pressed={colour === chosen} style={{ background: colour }} onClick={() => onChoose(colour)} />
+      ))}
+    </div>
+  );
+}
+
+function Link({ to, children }: { to: string; children: string }) {
+  return (
+    <a href={to} target="_blank" rel="noreferrer">
+      {children}
+    </a>
+  );
+}

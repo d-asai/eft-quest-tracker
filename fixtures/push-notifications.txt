@@ -1,0 +1,49 @@
+2026-01-01 10:01:00.000|1.4.0.0.49581|Info|push-notifications|Got notification | ChatMessageReceived
+{
+  "type": "new_message",
+  "eventId": "000000000000000000000001",
+  "dialogId": "000000000000000000000002",
+  "message": {
+    "_id": "000000000000000000000003",
+    "uid": "000000000000000000000004",
+    "type": 10,
+    "dt": 0,
+    "text": "redacted",
+    "templateId": "5a27bb1e86f7741f27621b7e description",
+    "hasRewards": false,
+    "maxStorageTime": 604800
+  }
+}
+2026-01-01 10:01:00.000|1.4.0.0.49581|Info|push-notifications|NotificationMessageProcessor.ProcessMessage | Received notification: Type: ChatMessageReceived, Time: 0, Duration: Default, ShowNotification: False
+2026-01-01 10:02:00.000|1.4.0.0.49581|Info|push-notifications|Got notification | ChatMessageReceived
+{
+  "type": "new_message",
+  "eventId": "000000000000000000000001",
+  "dialogId": "000000000000000000000002",
+  "message": {
+    "_id": "000000000000000000000003",
+    "uid": "000000000000000000000004",
+    "type": 12,
+    "dt": 0,
+    "text": "redacted",
+    "templateId": "5a27bb1e86f7741f27621b7e successMessageText",
+    "items": {
+      "stash": "000000000000000000000005",
+      "data": [
+        {
+          "_id": "000000000000000000000006",
+          "_tpl": "000000000000000000000007",
+          "upd": {
+            "StackObjectsCount": 1
+          },
+          "parentId": "000000000000000000000008",
+          "slotId": "main"
+        }
+      ]
+    },
+    "maxStorageTime": 172800,
+    "profileChangeEvents": [],
+    "hasRewards": true
+  }
+}
+2026-01-01 10:02:00.000|1.4.0.0.49581|Info|push-notifications|NotificationMessageProcessor.ProcessMessage | Received notification: Type: ChatMessageReceived, Time: 0, Duration: Default, ShowNotification: False
