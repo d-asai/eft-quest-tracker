@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { version } from "../../package.json";
-import { MODES, type AppState, type Mode, type Named } from "../shared/types";
+import { MODES, type AppState, type Mode, type Named, type UpdateState } from "../shared/types";
 import { AddQuest } from "./AddQuest";
 import { ChecklistView } from "./ChecklistView";
 import { MODE_NAMES } from "./format";
@@ -33,11 +33,17 @@ export function App() {
   const [view, setView] = useState<View>("quests");
   const [raid, setRaid] = useState<Raid>({ map: null, questId: null });
   const [theme, setTheme] = useState(loadTheme);
+  const [update, setUpdate] = useState<UpdateState>({ status: "none" });
 
   useEffect(() => applyTheme(theme), [theme]);
   useEffect(() => {
     const stop = window.tracker.onState(setState);
     void window.tracker.getState().then(setState);
+    return stop;
+  }, []);
+  useEffect(() => {
+    const stop = window.tracker.onUpdate(setUpdate);
+    void window.tracker.getUpdate().then(setUpdate);
     return stop;
   }, []);
 
@@ -96,7 +102,7 @@ export function App() {
           ))}
 
           {view === "settings" ? (
-            <SettingsView state={state} theme={theme} onTheme={setTheme} />
+            <SettingsView state={state} update={update} theme={theme} onTheme={setTheme} />
           ) : !state.logsDir && active.length === 0 && !adding ? (
             <Welcome searching={state.searching} onAdd={() => setAdding(true)} />
           ) : view === "checklist" ? (
@@ -159,6 +165,11 @@ export function App() {
               : `Viewing ${MODE_NAMES[mode]}. The game was last in ${MODE_NAMES[gameMode]}`}
           {gameRaid && `. Last map loaded: ${gameRaid.map.name}, ${gameRaid.time.slice(0, 16)}`}
         </span>
+        {update.status === "ready" && (
+          <button className="link" title="It is also installed when you close the app" onClick={() => void window.tracker.installUpdate()}>
+            Restart to update to {update.version}
+          </button>
+        )}
         <span className="muted">version {version}</span>
       </footer>
     </div>

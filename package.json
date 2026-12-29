@@ -1,6 +1,6 @@
 {
   "name": "eft-quest-tracker",
-  "version": "0.1.5",
+  "version": "0.1.6",
   "private": true,
   "type": "module",
   "scripts": {
@@ -21,6 +21,7 @@
     "@vitejs/plugin-react": "^6.4.0",
     "electron": "^45.8.2",
     "electron-builder": "^26.18.0",
+    "electron-updater": "^6.8.11",
     "electron-vite": "^6.0.0",
     "jsdom": "^31.3.0",
     "leaflet": "^1.9.4",

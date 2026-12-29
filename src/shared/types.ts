@@ -147,6 +147,13 @@ export interface MapSpots {
 }
 
 /** Everything the window can ask the main process to do. */
+export interface UpdateState {
+  /** None: this copy cannot update itself, because it is run from the source code. */
+  status: "none" | "checking" | "latest" | "downloading" | "ready" | "failed";
+  /** The newer version, once one is found. */
+  version?: string;
+}
+
 export interface TrackerApi {
   getState(): Promise<AppState>;
   onState(listener: (state: AppState) => void): () => void;
@@ -166,4 +173,9 @@ export interface TrackerApi {
   getWikiPage(mode: Mode, questId: string): Promise<string>;
   listTasks(mode: Mode): Promise<TaskOption[]>;
   retryData(): Promise<void>;
+  getUpdate(): Promise<UpdateState>;
+  onUpdate(listener: (state: UpdateState) => void): () => void;
+  checkForUpdate(): Promise<void>;
+  /** Closes the app, installs the downloaded update and starts the app again. */
+  installUpdate(): Promise<void>;
 }

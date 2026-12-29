@@ -1,14 +1,16 @@
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from "electron";
-import { CHANNELS, STATE_CHANNEL } from "../shared/channels";
-import type { AppState, TrackerApi } from "../shared/types";
+import { CHANNELS, STATE_CHANNEL, UPDATE_CHANNEL } from "../shared/channels";
+import type { TrackerApi } from "../shared/types";
+
+function listen<T>(channel: string, listener: (value: T) => void): () => void {
+  const handler = (_event: IpcRendererEvent, value: T) => listener(value);
+  ipcRenderer.on(channel, handler);
+  return () => ipcRenderer.off(channel, handler);
+}
 
 const api: TrackerApi = {
   getState: () => ipcRenderer.invoke(CHANNELS.getState),
-  onState: (listener) => {
-    const handler = (_event: IpcRendererEvent, state: AppState) => listener(state);
-    ipcRenderer.on(STATE_CHANNEL, handler);
-    return () => ipcRenderer.off(STATE_CHANNEL, handler);
-  },
+  onState: (listener) => listen(STATE_CHANNEL, listener),
   chooseLogsDir: () => ipcRenderer.invoke(CHANNELS.chooseLogsDir),
   findLogsDir: () => ipcRenderer.invoke(CHANNELS.findLogsDir),
   setWipeDate: (mode, date) => ipcRenderer.invoke(CHANNELS.setWipeDate, mode, date),
@@ -20,6 +22,10 @@ const api: TrackerApi = {
   getWikiPage: (mode, questId) => ipcRenderer.invoke(CHANNELS.getWikiPage, mode, questId),
   listTasks: (mode) => ipcRenderer.invoke(CHANNELS.listTasks, mode),
   retryData: () => ipcRenderer.invoke(CHANNELS.retryData),
+  getUpdate: () => ipcRenderer.invoke(CHANNELS.getUpdate),
+  onUpdate: (listener) => listen(UPDATE_CHANNEL, listener),
+  checkForUpdate: () => ipcRenderer.invoke(CHANNELS.checkForUpdate),
+  installUpdate: () => ipcRenderer.invoke(CHANNELS.installUpdate),
 };
 
 contextBridge.exposeInMainWorld("tracker", api);

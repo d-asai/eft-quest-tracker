@@ -1,9 +1,11 @@
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { app, BrowserWindow, dialog, ipcMain, session, shell } from "electron";
-import { CHANNELS, STATE_CHANNEL } from "../shared/channels";
+import electronUpdater from "electron-updater";
+import { CHANNELS, STATE_CHANNEL, UPDATE_CHANNEL } from "../shared/channels";
 import { Store } from "./store";
 import { Tracker } from "./tracker";
+import { Updates } from "./updates";
 import { asEntries, asId, asManualStatus, asIds, asMode, asWipeDate, isAllowedLink } from "./validate";
 
 const outDir = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
@@ -51,6 +53,12 @@ function start(): void {
   const userData = app.getPath("userData");
   const tracker = new Tracker(new Store(path.join(userData, "corrections.json")), path.join(userData, "tarkov-dev-cache"));
   tracker.on("state", (state) => window?.webContents.send(STATE_CHANNEL, state));
+  const { autoUpdater } = electronUpdater;
+  autoUpdater.logger = null;
+  const updates = new Updates(autoUpdater, (state) => window?.webContents.send(UPDATE_CHANNEL, state));
+  const checkForUpdate = async () => {
+    if (app.isPackaged) await updates.check();
+  };
 
   handle(CHANNELS.getState, () => tracker.state());
   handle(CHANNELS.listTasks, (mode) => tracker.listTasks(asMode(mode)));
@@ -58,11 +66,12 @@ function start(): void {
   handle(CHANNELS.getItemMaps, (mode, itemIds) => tracker.getItemMaps(asMode(mode), asIds(itemIds)));
   handle(CHANNELS.getWikiPage, (mode, id) => tracker.getWikiPage(asMode(mode), asId(id)));
   handle(CHANNELS.retryData, () => tracker.loadTasks());
+  handle(CHANNELS.getUpdate, () => updates.state);
+  handle(CHANNELS.checkForUpdate, checkForUpdate);
+  handle(CHANNELS.installUpdate, () => updates.install());
   handle(CHANNELS.setWipeDate, (mode, date) => tracker.setWipeDate(asMode(mode), asWipeDate(date)));
   handle(CHANNELS.setQuestStatus, (mode, id, status) => tracker.setQuestStatus(asMode(mode), asId(id), asManualStatus(status)));
-  handle(CHANNELS.setObjectiveDone, (mode, id, objective, done) =>
-    tracker.setObjectiveDone(asMode(mode), asId(id), asId(objective), done === true),
-  );
+  handle(CHANNELS.setObjectiveDone, (mode, id, objective, done) => tracker.setObjectiveDone(asMode(mode), asId(id), asId(objective), done === true));
   handle(CHANNELS.setPacked, (mode, entries, packed) => tracker.setPacked(asMode(mode), asEntries(entries), packed === true));
   handle(CHANNELS.findLogsDir, () => tracker.findLogs());
   handle(CHANNELS.chooseLogsDir, async () => {
@@ -78,7 +87,11 @@ function start(): void {
   createWindow();
   void tracker.start();
   void tracker.loadTasks();
-  setInterval(() => void tracker.loadTasks(), REFRESH_MS); // Served from the disk cache until it is 12 hours old.
+  void checkForUpdate();
+  setInterval(() => {
+    void tracker.loadTasks(); // Served from the disk cache until it is 12 hours old.
+    void checkForUpdate();
+  }, REFRESH_MS);
 }
 
 // Two copies would overwrite each other's saved corrections.

@@ -1,15 +1,17 @@
 import { useState } from "react";
-import { MODES, type AppState } from "../shared/types";
+import { version } from "../../package.json";
+import { MODES, type AppState, type UpdateState } from "../shared/types";
 import { MODE_NAMES } from "./format";
 import { ACCENTS, BACKGROUNDS, DEFAULT_THEME, parseColour, type Theme } from "./theme";
 
 interface Props {
   state: AppState;
+  update: UpdateState;
   theme: Theme;
   onTheme(theme: Theme): void;
 }
 
-export function SettingsView({ state, theme, onTheme }: Props) {
+export function SettingsView({ state, update, theme, onTheme }: Props) {
   const [notFound, setNotFound] = useState(false);
   const [hex, setHex] = useState(theme.accent.toUpperCase());
   const setAccent = (accent: string) => {
@@ -51,6 +53,32 @@ export function SettingsView({ state, theme, onTheme }: Props) {
                 <input type="date" defaultValue={state.modes[mode].wipeDate} onChange={(event) => void window.tracker.setWipeDate(mode, event.target.value)} />
               </label>
             ))}
+          </div>
+        </section>
+
+        <section className="panel" aria-label="Updates">
+          <h2 className="panel-head">updates</h2>
+          <div className="panel-body">
+            <dl>
+              <dt>version</dt>
+              <dd>{version}</dd>
+              <dt>status</dt>
+              <dd className={update.status === "ready" ? "accent" : ""} role="status">
+                {updateText(update)}
+              </dd>
+            </dl>
+            <p className="muted">New versions are downloaded by themselves and installed when you close the app.</p>
+            <div className="actions">
+              {update.status === "ready" ? (
+                <button className="primary" onClick={() => void window.tracker.installUpdate()}>
+                  Restart to update
+                </button>
+              ) : (
+                <button disabled={!["latest", "failed"].includes(update.status)} onClick={() => void window.tracker.checkForUpdate()}>
+                  Check now
+                </button>
+              )}
+            </div>
           </div>
         </section>
       </div>
@@ -127,6 +155,23 @@ export function SettingsView({ state, theme, onTheme }: Props) {
       </div>
     </main>
   );
+}
+
+function updateText({ status, version }: UpdateState): string {
+  switch (status) {
+    case "none":
+      return "only in the installed app";
+    case "checking":
+      return "looking for a new version";
+    case "latest":
+      return "up to date";
+    case "downloading":
+      return `downloading ${version}`;
+    case "ready":
+      return `${version} is ready`;
+    case "failed":
+      return "could not check. The app tries again every hour";
+  }
 }
 
 function Swatches({ colours, chosen, onChoose }: { colours: [name: string, colour: string][]; chosen: string; onChoose(colour: string): void }) {

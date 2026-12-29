@@ -1,6 +1,6 @@
 import type { TrackerApi } from "./types";
 
-/** One channel per request. The state channel is the only one the main process sends on. */
+/** One channel per request. The main process sends only on the state and update channels. */
 export const CHANNELS = {
   getState: "tracker:get-state",
   chooseLogsDir: "tracker:choose-logs-dir",
@@ -14,6 +14,10 @@ export const CHANNELS = {
   getWikiPage: "tracker:get-wiki-page",
   listTasks: "tracker:list-tasks",
   retryData: "tracker:retry-data",
-} as const satisfies Record<Exclude<keyof TrackerApi, "onState">, string>;
+  getUpdate: "tracker:get-update",
+  checkForUpdate: "tracker:check-for-update",
+  installUpdate: "tracker:install-update",
+} as const satisfies Record<Exclude<keyof TrackerApi, "onState" | "onUpdate">, string>;
 
 export const STATE_CHANNEL = "tracker:state";
+export const UPDATE_CHANNEL = "tracker:update";
