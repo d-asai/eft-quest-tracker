@@ -1,3 +1,4 @@
+import { hasLooseLoot } from "../../tarkov-api.mjs";
 import type { Boss, Extract, ItemPicture, MapSpots, Named, Position } from "../shared/types";
 
 /** Parts of tarkov.dev's "maps", "maps_en", "items" and "tasks" data. */
@@ -7,6 +8,10 @@ export interface MapData {
   wikiLinks: Record<string, string>;
   pictures: Record<string, ItemPicture>;
   goons: MapSpots["goons"];
+  /** False when tarkov.dev lists no loose spawns at all, which says nothing about where items are. */
+  spawnsKnown: boolean;
+  /** When the loose spawns come from an older copy: when that was saved. */
+  spawnsFrom?: number;
 }
 
 /** In metres. Named places such as Stronghold fit in this. "Any scav spawn" on a large map does not, and gets no marker. */
@@ -17,7 +22,7 @@ const SIDES = ["pmc", "scav", "shared"] as const;
 
 /** Keeps only what findSpots needs. The full data takes over 100 MB of memory. */
 export function keepMapData(
-  { maps, mobs = {}, goonReports = [] }: Record<string, any>,
+  { maps, mobs = {}, goonReports = [], looseLootFrom }: Record<string, any>,
   names: Record<string, string>,
   items: Record<string, any>,
   itemNames: Record<string, string> = {},
@@ -25,7 +30,7 @@ export function keepMapData(
   const [latest] = [...goonReports].sort((a: any, b: any) => b.timestamp - a.timestamp);
   return {
     maps: Object.fromEntries(
-      Object.values<any>(maps).map(({ id, name, normalizedName, scenePath, locks, lootLoose, extracts = [], bosses = [] }) => [
+      Object.values<any>(maps).map(({ id, name, normalizedName, scenePath, locks, lootLoose = [], extracts = [], bosses = [] }) => [
         id,
         {
           id,
@@ -53,6 +58,8 @@ export function keepMapData(
       Object.entries(items).flatMap(([id, { gridImageLink: url, width, height }]) => (url ? [[id, { url, width: width ?? 1, height: height ?? 1 }]] : [])),
     ),
     goons: latest && maps[latest.map] ? { map: names[maps[latest.map].name] ?? maps[latest.map].normalizedName, time: Number(latest.timestamp) } : null,
+    spawnsKnown: hasLooseLoot({ maps }),
+    spawnsFrom: looseLootFrom,
   };
 }
 
@@ -91,8 +98,9 @@ export function findMapByScene(data: MapData, scene: string): Named | null {
   return map ? mapName(data, map) : null;
 }
 
-/** Maps where any of the given items lies around loose. */
-export function findItemMaps(data: MapData, itemIds: string[]): Named[] {
+/** Maps where any of the given items lies around loose. Null when that is not known. */
+export function findItemMaps(data: MapData, itemIds: string[]): Named[] | null {
+  if (!data.spawnsKnown) return null;
   const wanted = new Set(itemIds);
   return Object.values(data.maps)
     .filter((map) => map.lootLoose.some((spot: any) => spot.items.some((id: string) => wanted.has(id))))
@@ -101,7 +109,7 @@ export function findItemMaps(data: MapData, itemIds: string[]): Named[] {
 
 /** Everything to show on one map, with the doors and loose spawns of the given items. Only what tarkov.dev lists: nothing is guessed. */
 export function findSpots(data: MapData, mapId: string, itemIds: string[]): MapSpots | null {
-  const { maps, wikiLinks, pictures, goons } = data;
+  const { maps, wikiLinks, pictures, goons, spawnsKnown } = data;
   const map = maps[mapId];
   if (!map) return null;
   const wanted = new Set(itemIds);
@@ -122,6 +130,7 @@ export function findSpots(data: MapData, mapId: string, itemIds: string[]): MapS
     spawns: map.lootLoose.flatMap((spot: any) =>
       spot.items.filter((id: string) => wanted.has(id)).map((itemId: string) => ({ itemId, position: spot.position })),
     ),
+    spawnsKnown,
     elsewhere,
     wikiLinks: pick(wikiLinks, itemIds),
     pictures: pick(pictures, itemIds),

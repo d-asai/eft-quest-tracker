@@ -12,6 +12,7 @@ import { buildModeState } from "./mode-state";
 import type { Store } from "./store";
 
 const WARNING_MS = 5000;
+const savedTime = (time: number) => localTime(new Date(time)).slice(0, 16);
 
 /** Holds the running watcher, the quest details and the saved corrections. Emits "state" when any of them change. */
 export class Tracker extends EventEmitter {
@@ -137,10 +138,16 @@ export class Tracker extends EventEmitter {
       loader.on("exit", () => resolve());
     });
     if (failure) this.#dataProblem = `Some quest details could not be loaded from tarkov.dev (${failure}).`;
-    else if (savedAt < Infinity)
-      this.#dataProblem = `tarkov.dev is not responding. Showing quest details saved on ${localTime(new Date(savedAt)).slice(0, 16)}.`;
-    else this.#dataProblem = "";
+    else if (savedAt < Infinity) this.#dataProblem = `tarkov.dev is not responding. Showing quest details saved on ${savedTime(savedAt)}.`;
+    else this.#dataProblem = this.#spawnProblem();
     this.#changed();
+  }
+
+  #spawnProblem(): string {
+    const data = Object.values(this.#mapData);
+    if (data.some(({ spawnsKnown }) => !spawnsKnown)) return "tarkov.dev lists no loose item spawns right now, so the map cannot show them.";
+    const from = Math.min(...data.map(({ spawnsFrom = Infinity }) => spawnsFrom));
+    return from < Infinity ? `tarkov.dev lists no loose item spawns right now. Showing the ones saved on ${savedTime(from)}.` : "";
   }
 
   listTasks(mode: Mode): TaskOption[] {

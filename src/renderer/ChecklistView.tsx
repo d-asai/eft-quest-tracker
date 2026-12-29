@@ -252,17 +252,16 @@ function useSpots(mode: Mode, mapId: string, itemIds: string): MapSpots | null {
   const [spots, setSpots] = useState<MapSpots | null>(null);
   useEffect(() => {
     let current = true;
-    let retry: ReturnType<typeof setTimeout>;
     const load = async () => {
       const found = await window.tracker.getMapSpots(mode, mapId, itemIds ? itemIds.split(",") : []);
-      if (!current) return;
-      if (found) setSpots(found);
-      else retry = setTimeout(() => void load(), 1000);
+      // An unchanged answer is ignored, so that the map is not drawn again.
+      if (current && found) setSpots((shown) => (JSON.stringify(shown) === JSON.stringify(found) ? shown : found));
     };
     void load();
+    const stop = window.tracker.onState(() => void load()); // The map data may still be loading, or have changed.
     return () => {
       current = false;
-      clearTimeout(retry);
+      stop();
     };
   }, [mode, mapId, itemIds]);
   return spots;
@@ -422,6 +421,7 @@ const setHave = (mode: Mode, entry: ChecklistEntry, have: boolean) => void windo
 
 /** Loose spawns leave out containers and Scav pockets, so the wiki is the next place to look. */
 function spawnNote(map: Named, entry: ChecklistEntry, spots: MapSpots): string {
+  if (!spots.spawnsKnown) return "loose spawns are missing from tarkov.dev right now";
   const ids = entry.items.map((item) => item.id);
   if (spots.spawns.some((spawn) => ids.includes(spawn.itemId))) return "";
   const elsewhere = [...new Set(ids.flatMap((id) => spots.elsewhere[id] ?? []))];

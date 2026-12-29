@@ -12,6 +12,8 @@ import path from "node:path";
 const BASE_URL = "https://json.tarkov.dev";
 const WIKI_URL = "https://escapefromtarkov.fandom.com";
 const MAX_AGE_MS = 12 * 60 * 60 * 1000;
+/** For map data without its own loose loot, so that the loot is back soon after tarkov.dev has it again. */
+const INCOMPLETE_MAX_AGE_MS = 60 * 1000;
 
 /**
  * Returns the `data` of one endpoint. Uses the disk copy for 12 hours, and an older copy if the API is down.
@@ -20,7 +22,22 @@ const MAX_AGE_MS = 12 * 60 * 60 * 1000;
  * @returns {Promise<any>}
  */
 export function getData(endpoint, options) {
-  return getCached(endpoint.replaceAll("/", "_"), `${BASE_URL}/${endpoint}`, (body) => body?.data, options);
+  const isMaps = endpoint.endsWith("/maps");
+  return getCached(endpoint.replaceAll("/", "_"), `${BASE_URL}/${endpoint}`, (body) => body?.data, options, isMaps ? keepLooseLoot : undefined);
+}
+
+/** @param {any} data of a "maps" endpoint */
+export const hasLooseLoot = ({ maps }) => Object.values(maps).some((map) => map.lootLoose?.length > 0);
+
+/**
+ * tarkov.dev sometimes lists no loose loot on any map. The loot of the older copy is then kept, and looseLootFrom says how old it is.
+ * @param {any} data
+ * @param {{ data: any, savedAt: number }} older
+ */
+function keepLooseLoot(data, older) {
+  if (hasLooseLoot(data) || !hasLooseLoot(older.data)) return data;
+  const maps = Object.entries(data.maps).map(([id, map]) => [id, { ...map, lootLoose: older.data.maps[id]?.lootLoose ?? [] }]);
+  return { ...data, maps: Object.fromEntries(maps), looseLootFrom: older.data.looseLootFrom ?? older.savedAt };
 }
 
 /**
@@ -51,17 +68,20 @@ export function getWikiPage(link, options) {
  * @param {string} url
  * @param {(body: any) => any} pick takes the wanted part out of the answer
  * @param {ApiOptions} options
+ * @param {typeof keepLooseLoot} [complete] fills gaps in new data from the older copy
  */
-async function getCached(name, url, pick, { cacheDir, fetch = globalThis.fetch, now = Date.now, onStale }) {
+async function getCached(name, url, pick, { cacheDir, fetch = globalThis.fetch, now = Date.now, onStale }, complete) {
   const file = path.join(cacheDir, `${name}.json`);
   const cached = await readCache(file);
-  if (cached && now() - cached.savedAt < MAX_AGE_MS) return cached.data;
+  const incomplete = complete && cached && (cached.data.looseLootFrom || !hasLooseLoot(cached.data));
+  if (cached && now() - cached.savedAt < (incomplete ? INCOMPLETE_MAX_AGE_MS : MAX_AGE_MS)) return cached.data;
 
   try {
     const response = await fetch(url, { signal: AbortSignal.timeout(20_000) });
     if (!response.ok) throw new Error(`HTTP ${response.status} for ${url}`);
-    const data = pick(await response.json());
-    if (!data) throw new Error(`No data for ${url}`);
+    const answer = pick(await response.json());
+    if (!answer) throw new Error(`No data for ${url}`);
+    const data = complete && cached ? complete(answer, cached) : answer;
     await writeCache(file, JSON.stringify({ data }));
     return data;
   } catch (error) {

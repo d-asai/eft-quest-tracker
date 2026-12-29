@@ -136,6 +136,8 @@ export interface MapSpots {
   mapName: string;
   locks: { keyId: string; type: string; needsPower: boolean; position: Position }[];
   spawns: { itemId: string; position: Position }[];
+  /** False when tarkov.dev lists no loose spawns at all at the moment. */
+  spawnsKnown: boolean;
   /** Other maps where an item lies around loose, by item ID. */
   elsewhere: Record<string, string[]>;
   wikiLinks: Record<string, string>;
@@ -167,7 +169,7 @@ export interface TrackerApi {
   setPacked(mode: Mode, entries: { id: string; count: number }[], packed: boolean): Promise<void>;
   /** Null while the map data has not been loaded. */
   getMapSpots(mode: Mode, mapId: string, itemIds: string[]): Promise<MapSpots | null>;
-  /** Maps where any of these items lies around loose. Null while the map data has not been loaded. */
+  /** Maps where any of these items lies around loose. Null while that is not known. */
   getItemMaps(mode: Mode, itemIds: string[]): Promise<Named[] | null>;
   /** The HTML of the quest's wiki page. Fails when it cannot be loaded. */
   getWikiPage(mode: Mode, questId: string): Promise<string>;

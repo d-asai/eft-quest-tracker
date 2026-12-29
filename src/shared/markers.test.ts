@@ -42,8 +42,15 @@ test("finds only the doors and spawns of the asked-for items", () => {
   expect(spots.wikiLinks).toEqual({ k1: "https://escapefromtarkov.fandom.com/wiki/Key_1" });
   expect(spots.pictures).toEqual({ i1: { url: "https://assets.tarkov.dev/i1.webp", width: 1, height: 2 } });
   expect(findSpots(data, "missing", ["k1"])).toBeNull();
-  expect(findItemMaps(data, ["k1"]).map((map) => map.id)).toEqual(["customs", "woods"]);
+  expect(findItemMaps(data, ["k1"])!.map((map) => map.id)).toEqual(["customs", "woods"]);
   expect(findItemMaps(data, ["x"])).toEqual([]);
+});
+
+test("does not say an item has no spawn when tarkov.dev lists none at all", () => {
+  expect(spots.spawnsKnown).toBe(true);
+  const empty = keepMapData({ maps: { customs: { id: "customs", name: "customs Name", normalizedName: "customs", locks: [] } } }, {}, {});
+  expect(findSpots(empty, "customs", ["k1"])).toMatchObject({ spawnsKnown: false, spawns: [], elsewhere: {} });
+  expect(findItemMaps(empty, ["k1"])).toBeNull();
 });
 
 test("places every kind of marker on this map and leaves finished objectives out", () => {

@@ -43,6 +43,41 @@ test("falls back to an old cache when the API is down, and fails without one", a
   assert.equal(api.stale, 1);
 });
 
+test("keeps the last loose loot while tarkov.dev lists none", async (t) => {
+  const { cacheDir } = await setup(t);
+  const spot = (item) => [{ items: [item], position: { x: 1, y: 2, z: 3 } }];
+  const answer = { maps: { m1: { extracts: ["old"], lootLoose: spot("k1") }, m2: { lootLoose: [] } } };
+  let calls = 0;
+  const fetch = async () => (calls++, Response.json({ data: answer }));
+  const start = Date.now();
+  const read = (hours) => getData("regular/maps", { cacheDir, fetch, now: () => start + hours * HOUR });
+  await read(0);
+
+  answer.maps = { m1: { extracts: ["new"], lootLoose: [] }, m2: { lootLoose: [] }, m3: {} };
+  const kept = await read(13);
+  assert.deepEqual(kept.maps.m1, { extracts: ["new"], lootLoose: spot("k1") });
+  assert.deepEqual(kept.maps.m3.lootLoose, []);
+  assert.ok(Math.abs(kept.looseLootFrom - start) < 60_000);
+  assert.equal((await read(26)).looseLootFrom, kept.looseLootFrom);
+
+  answer.maps.m1.lootLoose = spot("k2");
+  const back = await read(1); // Incomplete data is not kept for 12 hours.
+  assert.deepEqual(back.maps.m1.lootLoose, spot("k2"));
+  assert.equal(back.looseLootFrom, undefined);
+  await read(11);
+  assert.equal(calls, 4);
+});
+
+test("asks again soon when there never was any loose loot", async (t) => {
+  const { cacheDir } = await setup(t);
+  const answer = { maps: { m1: { lootLoose: [] } } };
+  const fetch = async () => Response.json({ data: answer });
+  const read = (hours) => getData("regular/maps", { cacheDir, fetch, now: () => Date.now() + hours * HOUR });
+  assert.equal((await read(0)).looseLootFrom, undefined);
+  answer.maps.m1.lootLoose = [{ items: ["k1"] }];
+  assert.equal((await read(1)).maps.m1.lootLoose.length, 1);
+});
+
 test("loads a wiki page by its link, and nothing from elsewhere", async (t) => {
   const { cacheDir } = await setup(t);
   const asked = [];
