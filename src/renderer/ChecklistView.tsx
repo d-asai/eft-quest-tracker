@@ -7,6 +7,7 @@ import { buildMarkers, lootEntries, questRef, type MapMarker } from "../shared/m
 import type { MapSpots, Mode, ModeState, Named, Objective, Quest } from "../shared/types";
 import { questName } from "./format";
 import { ItemSlot } from "./ItemSlot";
+import { MapInfo } from "./MapInfo";
 import { MapPane } from "./MapPane";
 import { ObjectiveList } from "./ObjectiveList";
 
@@ -17,7 +18,7 @@ interface Props {
   onRaid(raid: Raid): void;
 }
 
-type Tab = "quests" | "items";
+type Tab = "quests" | "items" | "info";
 
 const BRING_GROUPS: [EntryKind, string][] = [
   ["key", "Keys"],
@@ -27,8 +28,6 @@ const BRING_GROUPS: [EntryKind, string][] = [
 ];
 /** Up to this many alternatives are all shown. Longer lists show the first and fold the rest. */
 const MAX_SHOWN = 2;
-/** Maps this app has no drawing for, but tarkov.dev has a page for. */
-const ON_TARKOV_DEV = ["the-lab", "the-lab-dark", "the-labyrinth", "icebreaker"];
 
 export function ChecklistView({ mode, state, raid, onRaid }: Props) {
   const [tab, setTab] = useState<Tab>("quests");
@@ -145,10 +144,15 @@ function RaidPlan({ mode, state, map, questId, onRaid, tab, onTab }: RaidPlanPro
           <button className="tab" aria-pressed={tab === "items"} onClick={() => onTab("items")}>
             Items
           </button>
+          <button className="tab" aria-pressed={tab === "info"} onClick={() => onTab("info")}>
+            Map info
+          </button>
         </div>
 
         <div className="panel-body">
-          {tab === "items" ? (
+          {tab === "info" ? (
+            <MapInfo map={map} spots={spots} drawn={Boolean(config)} selected={selected} onSelect={select} />
+          ) : tab === "items" ? (
             <>
               <div className="section-head">
                 <h2>Bring to {map.name}</h2>
@@ -186,7 +190,11 @@ function RaidPlan({ mode, state, map, questId, onRaid, tab, onTab }: RaidPlanPro
             </>
           ) : (
             <>
-              <p className="muted">Click a quest to see where to go, and where its items and keys can be.</p>
+              <p className="muted">
+                {list.quests.length + itemsHere.length > 0
+                  ? "Click a quest to see where to go, and where its items and keys can be."
+                  : `None of your active quests has anything to do on ${map.name}.`}
+              </p>
               {list.quests.length > 0 && <GroupHead title={`To do on ${map.name}`} count={list.quests.length} />}
               {list.quests.map((quest) =>
                 block(
@@ -229,14 +237,7 @@ function RaidPlan({ mode, state, map, questId, onRaid, tab, onTab }: RaidPlanPro
       ) : (
         <div className="panel map-pane no-map">
           {spots ? (
-            <p>
-              This app has no drawing of {map.name}, so it can only show the checklist.{" "}
-              {ON_TARKOV_DEV.includes(spots.mapName) && (
-                <a href={`https://tarkov.dev/map/${spots.mapName}`} target="_blank" rel="noreferrer">
-                  Open the map on tarkov.dev
-                </a>
-              )}
-            </p>
+            <p>There is no map of {map.name} on tarkov.dev yet, so the app can only show the checklist and the map info.</p>
           ) : (
             <p className="muted">Loading map data…</p>
           )}
@@ -387,12 +388,7 @@ function Entry({ mode, map, entry, spots, markers, selected = false, onSelect, i
 
   return (
     <li className={`entry${entry.have ? " have" : ""}${selected ? " selected" : ""}`}>
-      <input
-        type="checkbox"
-        aria-label={`I have ${entry.label}`}
-        checked={entry.have}
-        onChange={(event) => setHave(mode, entry, event.target.checked)}
-      />
+      <input type="checkbox" aria-label={`I have ${entry.label}`} checked={entry.have} onChange={(event) => setHave(mode, entry, event.target.checked)} />
       {onMap && onSelect ? (
         <button className="link entry-name" aria-pressed={selected} onClick={onSelect}>
           {name}
@@ -422,8 +418,7 @@ function Entry({ mode, map, entry, spots, markers, selected = false, onSelect, i
   );
 }
 
-const setHave = (mode: Mode, entry: ChecklistEntry, have: boolean) =>
-  void window.tracker.setPacked(mode, [{ id: entry.id, count: entry.count }], have);
+const setHave = (mode: Mode, entry: ChecklistEntry, have: boolean) => void window.tracker.setPacked(mode, [{ id: entry.id, count: entry.count }], have);
 
 /** Loose spawns leave out containers and Scav pockets, so the wiki is the next place to look. */
 function spawnNote(map: Named, entry: ChecklistEntry, spots: MapSpots): string {

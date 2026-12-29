@@ -19,10 +19,10 @@ async function load(mode: Mode): Promise<LoadResult> {
   const options = { cacheDir: workerData.cacheDir as string, onStale: (time: number) => (savedAt = Math.min(savedAt, time)) };
   try {
     const tasks = await fetchTasks(GAME_MODE[mode], options);
-    const [{ maps }, names, { items }, { questItems }] = await Promise.all(
-      ["maps", "maps_en", "items", "tasks"].map((name) => getData(`${GAME_MODE[mode]}/${name}`, options)),
+    const [maps, names, { items }, { questItems }, itemNames] = await Promise.all(
+      ["maps", "maps_en", "items", "tasks", "items_en"].map((name) => getData(`${GAME_MODE[mode]}/${name}`, options)),
     );
-    return { mode, tasks, mapData: keepMapData(maps, names, { ...questItems, ...items }), savedAt };
+    return { mode, tasks, mapData: keepMapData(maps, names, { ...questItems, ...items }, itemNames), savedAt };
   } catch (error) {
     return { mode, error: (error as Error).message };
   }

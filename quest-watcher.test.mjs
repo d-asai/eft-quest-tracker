@@ -91,6 +91,21 @@ test("reports mode switches and repeated events", async (t) => {
   assert.equal(await switched, "seasonal");
 });
 
+test("reports the map the game is loading", async (t) => {
+  const { root, session } = await setup(t);
+  const { app } = await session("2026.12.29_9-00-00_1.0");
+  const load = (time, map) => `2026-12-29 ${time}|1.0|Info|application|scene preset path:maps/${map}.bundle rcid:${map}.asset\n`;
+  await writeFile(app, mode("09:00:00.000", "Regular") + load("09:10:00.000", "customs_preset"));
+  const watcher = new QuestWatcher(root, { pollMs: 20 });
+  t.onTestFinished(() => watcher.stop());
+  await watcher.start();
+  assert.equal(watcher.currentMap?.scene, "maps/customs_preset.bundle");
+
+  const loaded = new Promise((resolve) => watcher.once("map", resolve));
+  await appendFile(app, load("09:50:00.000", "woods_preset"));
+  assert.deepEqual(await loaded, { kind: "map", time: "2026-12-29 09:50:00.000", scene: "maps/woods_preset.bundle" });
+});
+
 test("--since skips quests from an earlier wipe", async (t) => {
   const { root, session } = await setup(t);
   const { app, notes } = await session("2026.12.29_9-00-00_1.0");

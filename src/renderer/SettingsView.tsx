@@ -109,7 +109,8 @@ export function SettingsView({ state, theme, onTheme }: Props) {
           <h2 className="panel-head">credits</h2>
           <div className="panel-body">
             <p>
-              Quest, item and map data, and pictures of traders, quests and items, from <Link to="https://tarkov.dev/">tarkov.dev</Link>. The pictures belong to Battlestate Games.
+              Quest, item and map data, and pictures of traders, quests and items, from <Link to="https://tarkov.dev/">tarkov.dev</Link>. The pictures belong to
+              Battlestate Games.
             </p>
             <p>
               Quest guides and their pictures from the <Link to="https://escapefromtarkov.fandom.com/wiki/">Escape from Tarkov Wiki</Link>,{" "}
@@ -117,7 +118,8 @@ export function SettingsView({ state, theme, onTheme }: Props) {
             </p>
             <p>
               Map drawings by Shebuka and the contributors of <Link to="https://github.com/the-hideout/tarkov-dev-svg-maps">tarkov-dev-svg-maps</Link>,{" "}
-              <Link to="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</Link>. Non-commercial use only.
+              <Link to="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</Link>. Non-commercial use only. Satellite maps from{" "}
+              <Link to="https://tarkov.dev/">tarkov.dev</Link>.
             </p>
             <p className="muted">This app only reads the game's log files. It is not affiliated with Battlestate Games.</p>
           </div>

@@ -1,7 +1,7 @@
 import { isOnMap, type Checklist, type ChecklistEntry } from "./checklist";
 import type { MapSpots, Position } from "./types";
 
-export type MarkerKind = "objective" | "questItem" | "door" | "keySpawn" | "itemSpawn";
+export type MarkerKind = "objective" | "questItem" | "door" | "keySpawn" | "itemSpawn" | "extract" | "scavExtract" | "boss";
 
 export interface MapMarker {
   id: string;
@@ -10,11 +10,16 @@ export interface MapMarker {
   outline: Position[];
   title: string;
   details: string[];
-  /** Checklist entry IDs, and questRef() of the quests it belongs to. Selecting one of these highlights the marker. */
+  /** Checklist entry IDs, questRef() of the quests it belongs to, or extractRef() or bossRef(). Selecting one of these highlights the marker. */
   refs: string[];
 }
 
 export const questRef = (questId: string) => `task:${questId}`;
+
+export const extractRef = (index: number) => `extract:${index}`;
+export const bossRef = (bossId: string) => `boss:${bossId}`;
+export const percent = (chance: number) => `${Math.round(chance * 100)}%`;
+export const EXTRACT_SIDES = { pmc: "PMC", scav: "Scav", shared: "PMC and Scav", "": "PMC or Scav not known" };
 
 /** Items that could have loose spawns. Quest items have their own locations. */
 export const lootEntries = (list: Checklist): ChecklistEntry[] => [...list.bring, ...list.handIn].filter((entry) => entry.kind !== "questItem");
@@ -65,6 +70,15 @@ export function buildMarkers(list: Checklist, spots: MapSpots | null, mapId: str
     for (const { itemId, position } of spots.spawns) {
       const name = names.get(itemId);
       if (name) place(entry.kind === "key" ? "keySpawn" : "itemSpawn", position, name, ["May spawn here", forQuests(entry)], refsOf(entry));
+    }
+  }
+  spots.extracts.forEach(({ name, side, cost, position }, index) => {
+    place(side === "scav" ? "scavExtract" : "extract", position, name, [EXTRACT_SIDES[side], ...(cost ? [`Costs ${cost}`] : [])], [extractRef(index)]);
+  });
+  for (const boss of spots.bosses) {
+    for (const { name, chance, position } of boss.places) {
+      if (position)
+        place("boss", position, boss.name, [`${boss.name}: in ${percent(boss.chance)} of raids, then ${percent(chance)} around ${name}`], [bossRef(boss.id)]);
     }
   }
   return [...markers.values()];

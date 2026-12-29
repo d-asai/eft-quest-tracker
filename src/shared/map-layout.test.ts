@@ -10,8 +10,14 @@ test("groups close pins at the exact spot of the first one", () => {
 
 test("names never cover a pin or a more important name", () => {
   const box = (x: number) => ({ x, y: 0, width: 50, height: 10 });
-  const names = [{ name: "on a pin", box: box(0) }, { name: "first", box: box(100) }, { name: "covers first", box: box(130) }, { name: "free", box: box(200) }];
-  expect(withoutOverlaps(names, [{ x: 40, y: 5, width: 20, height: 20 }]).map(({ name }) => name)).toEqual(["first", "free"]);
+  const spot = (name: string, x: number) => ({ name, box: box(x) });
+  const names = [
+    { spots: [spot("on a pin", 0)] },
+    { spots: [spot("first", 100)] },
+    { spots: [spot("covers first", 130)] },
+    { spots: [spot("also covers first", 130), spot("other side", 200)] },
+  ];
+  expect(withoutOverlaps(names, [{ x: 40, y: 5, width: 20, height: 20 }]).map(({ name }) => name)).toEqual(["first", "other side"]);
 });
 
 test("a turned name takes up its turned shape", () => {

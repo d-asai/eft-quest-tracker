@@ -86,6 +86,8 @@ export interface AppState {
   searching: boolean;
   /** The mode the game was last seen in, or null if the logs do not say. */
   gameMode: Mode | null;
+  /** The map the game loaded last, and the local time when it started loading. */
+  raid: { map: Named; time: string } | null;
   modes: Record<Mode, ModeState>;
   /** Problems the person should know about, in plain words. */
   notices: string[];
@@ -106,6 +108,27 @@ export interface ItemPicture {
   height: number;
 }
 
+export interface Extract {
+  name: string;
+  /** Empty when tarkov.dev does not say who can use it. */
+  side: "pmc" | "scav" | "shared" | "";
+  /** What it costs, such as "150× Euros". */
+  cost: string;
+  position: Position;
+}
+
+export interface Boss {
+  id: string;
+  name: string;
+  portrait: string;
+  /** Chance to be in a raid, from 0 to 1. */
+  chance: number;
+  /** Seconds into the raid before it can appear. */
+  after: number;
+  /** Empty when tarkov.dev names no place. The position is null where the area is too large to point at. */
+  places: { name: string; chance: number; position: Position | null }[];
+}
+
 /** Where the asked-for items are used and found on one map. */
 export interface MapSpots {
   mapId: string;
@@ -117,6 +140,10 @@ export interface MapSpots {
   elsewhere: Record<string, string[]>;
   wikiLinks: Record<string, string>;
   pictures: Record<string, ItemPicture>;
+  extracts: Extract[];
+  bosses: Boss[];
+  /** The latest sighting of the Goons on any map. The time is in milliseconds. */
+  goons: { map: string; time: number } | null;
 }
 
 /** Everything the window can ask the main process to do. */

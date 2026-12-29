@@ -14,6 +14,8 @@ import { getData } from "./tarkov-api.mjs";
 /** @typedef {"regular" | "pve" | "seasonal" | "unknown"} Mode */
 /** @typedef {"started" | "failed" | "finished"} QuestStatus */
 /** @typedef {{ kind: "mode", time: string, mode: Mode }} ModeEvent */
+/** The game started loading a map. The scene is its file, for example "maps/customs_preset.bundle". */
+/** @typedef {{ kind: "map", time: string, scene: string }} MapEvent */
 /** @typedef {{ kind: "quest", time: string, taskId: string, status: QuestStatus }} QuestEvent */
 /** @typedef {{ taskId: string, status: QuestStatus, mode: Mode, time: string }} QuestChange */
 
@@ -31,19 +33,21 @@ export class LogParser {
   /** @type {{ time: string, json: string[] } | null} */
   #pending = null;
 
-  /** @param {string} text @returns {(ModeEvent | QuestEvent)[]} */
+  /** @param {string} text @returns {(ModeEvent | MapEvent | QuestEvent)[]} */
   push(text) {
     const lines = (this.#partialLine + text).split(/\r?\n/);
     this.#partialLine = lines.pop() ?? "";
     return lines.flatMap((line) => this.#line(line) ?? []);
   }
 
-  /** @param {string} line @returns {ModeEvent | QuestEvent | null} */
+  /** @param {string} line @returns {ModeEvent | MapEvent | QuestEvent | null} */
   #line(line) {
     const header = HEADER.exec(line.replace(/^\uFEFF/, ""));
     if (header) {
       const [, time, message] = header;
       this.#pending = message.includes("Got notification | ChatMessageReceived") ? { time, json: [] } : null;
+      const map = /scene preset path:(\S+)/.exec(message);
+      if (map) return { kind: "map", time, scene: map[1] };
       const mode = /Session mode: ([^\s|]+)/.exec(message);
       return mode ? { kind: "mode", time, mode: MODES[mode[1].toLowerCase()] ?? "unknown" } : null;
     }
@@ -101,7 +105,7 @@ class LogTail {
 
 /**
  * Emits "change" (QuestChange) for each live quest update, "mode" (Mode) when the game changes mode,
- * and "warning" (Error) for read problems.
+ * "map" (MapEvent) when it starts loading a map, and "warning" (Error) for read problems.
  * PvP, PvE and seasonal quests are tracked separately.
  */
 export class QuestWatcher extends EventEmitter {
@@ -114,6 +118,8 @@ export class QuestWatcher extends EventEmitter {
   #stopped = false;
   /** The mode the game was last seen in. @type {Mode} */
   currentMode = "unknown";
+  /** The map the game loaded last. @type {MapEvent | null} */
+  currentMap = null;
 
   /** @param {string} logsDir @param {{ since?: string, pollMs?: number }} [options] */
   constructor(logsDir, { since = "", pollMs = POLL_MS } = {}) {
@@ -196,7 +202,7 @@ export class QuestWatcher extends EventEmitter {
       if (event.kind === "mode") {
         session.mode = event.mode;
         if (this.currentMode !== event.mode) this.emit("mode", (this.currentMode = event.mode));
-      }
+      } else if (event.kind === "map") this.emit("map", (this.currentMap = event));
       else if (event.time >= this.since) changes.push(...this.#apply(event, session.mode));
     }
     return changes;

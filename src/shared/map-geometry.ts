@@ -5,8 +5,10 @@ export type Bounds = [Corner, Corner];
 
 export interface Floor {
   name: string;
-  /** The group in the SVG that draws this floor, or null when it is not drawn. */
+  /** The group in the drawing that shows this floor, or null when it is not drawn. */
   group: string | null;
+  /** The address of this floor's picture tiles, or null when there are none. */
+  tiles: string | null;
   extents: { height: [number, number]; bounds?: Bounds[] }[];
 }
 
@@ -14,16 +16,20 @@ export interface Floor {
 export interface MapConfig {
   /** tarkov.dev's normalizedName of every map that uses this drawing. */
   names: string[];
-  svg: string;
-  baseGroup: string;
+  /** An SVG in src/renderer/maps, and the group in it that shows the main level. */
+  drawing: { file: string; group: string; bounds: Bounds; author: string } | null;
+  /** A picture of the real map on tarkov.dev, cut into tiles. The size is in pixels. */
+  tiles: { url: string; size: number } | null;
+  /** Set where the drawing is out of date. */
+  preferTiles?: boolean;
+  /** What the main level is called, where that is not "Main level". */
+  mainFloor?: string;
   /** scaleX, marginX, scaleY, marginY */
   transform: [number, number, number, number];
   rotation: number;
   bounds: Bounds;
-  svgBounds: Bounds;
   minZoom: number;
   maxZoom: number;
-  author: string;
   floors: Floor[];
   labels: { position: number[]; text: string; rotation?: number; size?: number }[];
 }
@@ -61,8 +67,7 @@ export function floorsAt(position: Position, floors: Floor[]): string[] {
   return floors
     .filter(({ extents }) =>
       extents.some(
-        ({ height: [bottom, top], bounds }) =>
-          position.y >= bottom && position.y < top && (!bounds || bounds.some((area) => isInside(position, area))),
+        ({ height: [bottom, top], bounds }) => position.y >= bottom && position.y < top && (!bounds || bounds.some((area) => isInside(position, area))),
       ),
     )
     .map((floor) => floor.name);

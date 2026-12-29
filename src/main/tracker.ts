@@ -7,7 +7,7 @@ import { MODES, type AppState, type ManualStatus, type MapSpots, type Mode, type
 import { findLogsDir, hasSessions } from "./find-logs";
 import type { LoadResult } from "./load-data";
 import createLoader from "./load-data?nodeWorker";
-import { findItemMaps, findSpots, type MapData } from "./map-spots";
+import { findItemMaps, findMapByScene, findSpots, type MapData } from "./map-spots";
 import { buildModeState } from "./mode-state";
 import type { Store } from "./store";
 
@@ -43,11 +43,17 @@ export class Tracker extends EventEmitter {
     const unsorted = watcher?.active("unknown").length ?? 0;
     if (unsorted) notices.push(`${unsorted} logged quest(s) are not shown, because the log does not say which game mode they belong to.`);
 
+    const gameMode = MODES.find((name) => name === watcher?.currentMode) ?? null;
+    const loaded = watcher?.currentMap;
+    const maps = this.#mapData[gameMode ?? "regular"];
+    const map = loaded && maps ? findMapByScene(maps, loaded.scene) : null;
+
     return {
       logsDir: this.store.data.logsDir,
       watching: watcher !== null,
       searching: this.#searching,
-      gameMode: MODES.find((name) => name === watcher?.currentMode) ?? null,
+      gameMode,
+      raid: loaded && map ? { map, time: loaded.time } : null,
       modes: { regular: mode("regular"), pve: mode("pve"), seasonal: mode("seasonal") },
       notices: notices.filter(Boolean),
     };
@@ -98,6 +104,7 @@ export class Tracker extends EventEmitter {
         this.#watcher = watcher;
         watcher.on("change", () => this.#changed());
         watcher.on("mode", () => this.#changed());
+        watcher.on("map", () => this.#changed());
       } catch (error) {
         watcher.stop();
         this.#logProblem = `Could not read the logs: ${(error as Error).message}`;

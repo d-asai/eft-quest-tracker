@@ -15,6 +15,9 @@ export interface Raid {
   questId: string | null;
 }
 
+/** Opens the map only while this is recent, so that starting the app does not bring up an old raid. */
+const RAID_START_MS = 10 * 60_000;
+
 type View = "quests" | "checklist" | "settings";
 const VIEWS: { view: View; name: string; short: string; icon: string }[] = [
   { view: "quests", name: "Quests", short: "Quests", icon: "M4 5h2M9 5h11M4 12h2M9 12h11M4 19h2M9 19h11" },
@@ -43,6 +46,15 @@ export function App() {
   useEffect(() => {
     if (gameMode) setMode(gameMode);
   }, [gameMode]);
+
+  // Open the map that the game is loading, in the mode the game is in.
+  const gameRaid = state?.raid ?? null;
+  useEffect(() => {
+    if (!gameRaid || Date.now() - Date.parse(gameRaid.time.replace(" ", "T")) > RAID_START_MS) return;
+    if (gameMode) setMode(gameMode);
+    setRaid({ map: gameRaid.map, questId: null });
+    setView("checklist");
+  }, [gameRaid?.time]);
 
   if (!state) return null;
   const { active, corrected } = state.modes[mode];
@@ -145,6 +157,7 @@ export function App() {
             : gameMode === mode
               ? `Viewing ${MODE_NAMES[mode]}, same as the game`
               : `Viewing ${MODE_NAMES[mode]}. The game was last in ${MODE_NAMES[gameMode]}`}
+          {gameRaid && `. Last map loaded: ${gameRaid.map.name}, ${gameRaid.time.slice(0, 16)}`}
         </span>
         <span className="muted">version {version}</span>
       </footer>

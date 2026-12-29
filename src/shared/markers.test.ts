@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
-import { findItemMaps, findSpots, keepMapData } from "../main/map-spots";
+import { findItemMaps, findMapByScene, findSpots, keepMapData } from "../main/map-spots";
 import { buildChecklist } from "./checklist";
-import { buildMarkers, questRef } from "./markers";
+import { bossRef, buildMarkers, extractRef, questRef } from "./markers";
 import type { Objective, Quest } from "./types";
 
 const at = (x: number) => ({ x, y: 0, z: 0 });
@@ -22,14 +22,14 @@ const quest: Quest = {
   ],
 };
 const data = keepMapData(
-  {
+  { maps: {
     customs: {
       id: "customs", name: "customs Name", normalizedName: "customs",
       locks: [{ key: "k1", lockType: "door", needsPower: false, position: at(6) }, { key: "other", lockType: "door", position: at(7) }],
       lootLoose: [{ position: at(8), items: ["i1", "k1", "junk"] }],
     },
     woods: { id: "woods", name: "woods Name", normalizedName: "woods", locks: [], lootLoose: [{ position: at(1), items: ["k1"] }] },
-  },
+  } },
   { "woods Name": "Woods" },
   { k1: { wikiLink: "https://escapefromtarkov.fandom.com/wiki/Key_1" }, i1: { wikiLink: null, gridImageLink: "https://assets.tarkov.dev/i1.webp", width: 1, height: 2 } },
 );
@@ -78,4 +78,62 @@ test("keys you have keep their door but lose their spawns", () => {
 
 test("spots of another map are not used", () => {
   expect(buildMarkers(buildChecklist([quest], "customs", {}), { ...spots, mapId: "woods" }, "customs").some((m) => m.kind === "door")).toBe(false);
+});
+
+const raidData = keepMapData(
+  {
+    maps: {
+      customs: {
+        id: "customs", name: "customs Name", normalizedName: "customs", scenePath: "maps/customs_preset.bundle", locks: [], lootLoose: [],
+        extracts: [
+          { name: "ex_boat", faction: "pmc", transferItem: { item: "euros", count: 2400 }, position: at(1) },
+          { name: "ex_gate", faction: "scav", transferItem: null, position: at(2) },
+          { name: "ex_unknown", position: at(3) },
+        ],
+        bosses: [
+          { mob: "bossA", spawnChance: 0.3, spawnTime: -1, spawnLocations: [
+            { name: "dorms", chance: 0.5, positions: [at(10), at(12), at(190)] },
+            { name: "anywhere", chance: 0.5, positions: [at(0), at(900)] },
+          ] },
+          { mob: "bossB", spawnChance: 0.6, spawnTime: 900, spawnLocations: [] },
+          { mob: "bossC", spawnChance: 0.1, spawnTime: 9999, spawnLocations: [] },
+          { mob: "PmcBot", spawnChance: 1, spawnTime: -1, spawnLocations: [] },
+        ],
+      },
+    },
+    mobs: { bossA: { name: "a Name", imagePortraitLink: "https://assets.tarkov.dev/a.webp" } },
+    goonReports: [{ map: "customs", timestamp: "1000" }, { map: "gone", timestamp: "500" }],
+  },
+  { "customs Name": "Customs", ex_boat: "Boat", "a Name": "Boss A", dorms: "Dorms" },
+  { euros: { name: "euros Name" } },
+  { "euros Name": "Euros" },
+);
+const raidSpots = findSpots(raidData, "customs", [])!;
+
+test("lists extracts with who can use them and what they cost", () => {
+  expect(raidSpots.extracts.map(({ name, side, cost }) => [name, side, cost])).toEqual([["Boat", "pmc", "2,400× Euros"], ["ex_gate", "scav", ""], ["ex_unknown", "", ""]]);
+});
+
+test("lists bosses by chance and marks only places small enough to point at", () => {
+  expect(raidSpots.bosses.map(({ id, chance, after }) => [id, chance, after])).toEqual([["bossB", 0.6, 900], ["bossA", 0.3, 0], ["bossC", 0.1, 0]]);
+  const bossA = raidSpots.bosses[1]!;
+  expect(bossA.name).toBe("Boss A");
+  // A real spawn point, not the calculated middle, which could be inside a wall.
+  expect(bossA.places.map(({ name, position }) => [name, position?.x])).toEqual([["Dorms", 12], ["anywhere", undefined]]);
+  expect(raidSpots.goons).toEqual({ map: "Customs", time: 1000 });
+});
+
+test("places extracts and bosses without any quest", () => {
+  const markers = buildMarkers(buildChecklist([], "customs", {}), raidSpots, "customs");
+  expect(markers.map((m) => [m.kind, m.title, m.refs[0]])).toEqual([
+    ["extract", "Boat", extractRef(0)],
+    ["scavExtract", "ex_gate", extractRef(1)],
+    ["extract", "ex_unknown", extractRef(2)],
+    ["boss", "Boss A", bossRef("bossA")],
+  ]);
+});
+
+test("finds the map a scene file from the log belongs to", () => {
+  expect(findMapByScene(raidData, "maps/Customs_Preset.bundle")).toEqual({ id: "customs", name: "Customs" });
+  expect(findMapByScene(raidData, "maps/new_map.bundle")).toBeNull();
 });

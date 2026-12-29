@@ -7,7 +7,7 @@ const config = (name: string) => (maps as unknown as MapConfig[]).find((map) => 
 /** How far across and down the drawing a position is, from 0 to 1. */
 function onDrawing(name: string, position: { x: number; z: number }) {
   const map = config(name);
-  const [a, b] = map.svgBounds.map(([x, z]) => toPixel({ x, z }, map)) as [{ x: number; y: number }, { x: number; y: number }];
+  const [a, b] = map.drawing!.bounds.map(([x, z]) => toPixel({ x, z }, map)) as [{ x: number; y: number }, { x: number; y: number }];
   const point = toPixel(position, map);
   return { across: (point.x - Math.min(a.x, b.x)) / Math.abs(a.x - b.x), down: (point.y - Math.min(a.y, b.y)) / Math.abs(a.y - b.y) };
 }
@@ -42,12 +42,17 @@ test("dorm rooms are on the floor their number says", () => {
 });
 
 test("every map is complete and variants share a drawing", () => {
-  expect(maps).toHaveLength(10);
+  expect(maps).toHaveLength(13);
   for (const map of maps as unknown as MapConfig[]) {
-    expect(map.names.length && map.svg && map.baseGroup && map.author, map.names[0]).toBeTruthy();
+    expect(map.drawing?.file ?? map.tiles?.url, map.names[0]).toBeTruthy();
+    // The page's security policy allows pictures from these two addresses only.
+    for (const url of [map.tiles?.url, ...map.floors.map((floor) => floor.tiles)]) {
+      if (url) expect(url).toMatch(/^https:\/\/(assets|maps)\.tarkov\.dev\/.*\{z\}\/\{x\}\/\{y\}\.png$/);
+    }
     expect(map.transform).toHaveLength(4);
   }
   expect(config("night-factory")).toBe(config("factory"));
+  expect(config("the-lab-dark")).toBe(config("the-lab"));
   expect(config("ground-zero-21")).toBe(config("ground-zero"));
   expect(isInside({ x: 0, z: 0 }, [[10, -5], [-10, 5]])).toBe(true);
 });

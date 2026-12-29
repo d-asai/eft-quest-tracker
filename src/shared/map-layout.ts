@@ -21,13 +21,14 @@ export function groupNearby<T extends { x: number; y: number }>(points: T[], dis
   return groups;
 }
 
-/** Keeps each candidate that does not cover an obstacle or an earlier candidate. */
-export function withoutOverlaps<T extends { box: Box }>(candidates: T[], obstacles: Box[]): T[] {
+/** Gives each candidate the first of its spots that covers no obstacle or earlier candidate. Leaves out those without one. */
+export function withoutOverlaps<T extends { spots: { box: Box }[] }>(candidates: T[], obstacles: Box[]): T["spots"][number][] {
   const taken = [...obstacles];
-  return candidates.filter(({ box }) => {
-    if (taken.some((other) => overlaps(box, other))) return false;
-    taken.push(box);
-    return true;
+  return candidates.flatMap(({ spots }) => {
+    const free = spots.find(({ box }) => !taken.some((other) => overlaps(box, other)));
+    if (!free) return [];
+    taken.push(free.box);
+    return [free];
   });
 }
 

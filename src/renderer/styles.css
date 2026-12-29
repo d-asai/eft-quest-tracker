@@ -193,6 +193,11 @@ input[type="color"] { width: 34px; padding: 2px; cursor: pointer; }
 .needs .entry { margin: 0; padding: 6px 10px; }
 .needs .entry-name { font-size: 13.5px; }
 .needs .about { font-size: 12px; }
+.info .entry { grid-template-columns: 32px 1fr auto; align-items: start; }
+.info .face { grid-row: 1 / span 2; }
+.info .face { width: 32px; height: 32px; }
+.info .pin { width: 14px; height: 14px; margin: 3px 0 0 9px; border: 0; border-radius: 3px; box-shadow: none; }
+.info .about { grid-column: 2 / -1; }
 .more { margin-top: 12px; }
 .more > summary { margin-bottom: 8px; cursor: pointer; font-weight: 600; }
 .elsewhere { padding: 8px 0; border-top: 1px solid var(--line); }
@@ -209,12 +214,17 @@ input[type="color"] { width: 34px; padding: 2px; cursor: pointer; }
 .map-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 12px; padding: 5px 10px; background: var(--head); border-bottom: 1px solid var(--line); font-size: 12px; }
 .map-tools label { display: flex; align-items: center; gap: 5px; cursor: pointer; }
 .map-tools input[type="checkbox"] { margin: 0; }
+.views { display: flex; }
+.views button { min-height: 24px; padding: 1px 9px; text-transform: capitalize; color: var(--muted); }
+.views button + button { margin-left: -1px; }
+.views button[aria-pressed="true"] { z-index: 1; background: var(--picked); border-color: var(--bone); color: var(--bright); }
 .other-floors { display: flex; align-items: center; gap: 6px; }
 .map-tools .other-floors .pin { width: 10px; height: 10px; background: var(--muted); }
 .map { flex: 1; min-height: 0; background: var(--deep); font: inherit; }
-.map-note { position: absolute; left: 50%; bottom: 32px; z-index: 1000; transform: translateX(-50%); padding: 6px 12px; background: var(--panel); border: 1px solid var(--line); }
+.map-note { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; width: max-content; max-width: 90%; position: absolute; left: 50%; bottom: 32px; z-index: 1000; transform: translateX(-50%); padding: 6px 12px; background: var(--panel); border: 1px solid var(--line); }
 .no-map { align-items: center; justify-content: center; padding: 32px; text-align: center; }
 /* The drawing is toned down, so that the pins are the brightest thing on the map. */
+.map .leaflet-tile-pane { filter: saturate(0.7); }
 .map .leaflet-image-layer { filter: saturate(0.5) brightness(0.72); }
 /* Leaflet positions the pins on the map itself, so .pin must not set a position. */
 .pin { flex: none; display: grid; place-items: center; width: 26px; height: 26px; border: 2px solid #0b0b0d; border-radius: 50%; box-shadow: 0 0 0 1px #ffffff59; }
@@ -227,11 +237,15 @@ input[type="color"] { width: 34px; padding: 2px; cursor: pointer; }
 .pin.door { background: #f2f2ee; border-radius: 5px; }
 .pin.keySpawn { background: #c79df8; }
 .pin.itemSpawn { background: #74c2f7; }
+.pin.extract { background: #b4e051; border-radius: 5px; }
+.pin.scavExtract { background: #f0a05a; border-radius: 5px; }
+.pin.boss { background: #f07a78; }
 .pin.minor { width: 12px; height: 12px; opacity: 0.75; box-shadow: none; }
 .pin.highlighted { outline: 3px solid #ff5a4f; outline-offset: 1px; }
 .zone { stroke: #f5c93a; stroke-width: 1.5; fill: #f5c93a; fill-opacity: 0.1; }
 .zone.highlighted { stroke: #ff5a4f; fill-opacity: 0.2; }
 .pin-name span { position: absolute; left: 18px; top: -9px; max-width: 238px; padding: 0 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; background: #0b0b0dd9; color: #fff; font: 600 11px/18px "Chakra Petch", Bahnschrift, sans-serif; }
+.pin-name.left span { left: auto; right: 18px; }
 .map-label span { position: absolute; white-space: nowrap; color: #c3c7ca; font-family: "Chakra Petch", Bahnschrift, sans-serif; font-weight: 600; text-shadow: 0 0 3px #000, 0 0 3px #000, 0 0 3px #000; }
 .leaflet-popup-content-wrapper, .leaflet-popup-tip, .leaflet-tooltip { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 0; box-shadow: none; }
 .leaflet-tooltip::before { display: none; }
