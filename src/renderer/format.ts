@@ -2,6 +2,9 @@ import type { ItemUse, Mode, Quest } from "../shared/types";
 
 export const MODE_NAMES: Record<Mode, string> = { regular: "PvP", pve: "PvE", seasonal: "Seasonal" };
 
+/** Where a version is described and can be downloaded. */
+export const releaseUrl = (version: string) => `https://github.com/d-asai/eft-quest-tracker/releases/tag/v${version}`;
+
 export function questName(quest: Quest): string {
   return quest.name ?? `Unlisted quest …${quest.id.slice(-6)}`;
 }

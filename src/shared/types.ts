@@ -182,9 +182,11 @@ export const ICON_SIZES = [16, 20, 24, 32, 40, 48, 64, 256];
 
 export interface UpdateState {
   /** None: this copy cannot update itself, because it is run from the source code. */
-  status: "none" | "checking" | "latest" | "downloading" | "ready" | "failed";
+  status: "none" | "checking" | "latest" | "available" | "downloading" | "failed";
   /** The newer version, once one is found. */
   version?: string;
+  /** Set after a download that did not work. */
+  downloadFailed?: boolean;
 }
 
 export interface TrackerApi {
@@ -211,7 +213,7 @@ export interface TrackerApi {
   getUpdate(): Promise<UpdateState>;
   onUpdate(listener: (state: UpdateState) => void): () => void;
   checkForUpdate(): Promise<void>;
-  /** Closes the app, installs the downloaded update and starts the app again. */
+  /** Downloads the update, closes the app, installs the update and starts the app again. */
   installUpdate(): Promise<void>;
   /** One PNG for each of ICON_SIZES. */
   setAppIcon(pngs: Uint8Array[]): Promise<void>;

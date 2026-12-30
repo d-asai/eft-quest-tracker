@@ -10,7 +10,7 @@ It only reads the game's log files. It does not read game memory, change game fi
 
 ## Install
 
-Download the newest `EFT-Quest-Tracker-Setup` from [Releases](https://github.com/d-asai/eft-quest-tracker/releases/latest) and run it. The installer is not code-signed, so Windows SmartScreen may warn about an unknown publisher. The app keeps itself up to date.
+Download the newest `EFT-Quest-Tracker-Setup` from [Releases](https://github.com/d-asai/eft-quest-tracker/releases/latest) and run it. The installer is not code-signed, so Windows SmartScreen may warn about an unknown publisher. The app tells you when there is a new version, and only updates when you choose to.
 
 ## What it does
 

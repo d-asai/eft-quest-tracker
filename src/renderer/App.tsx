@@ -4,7 +4,7 @@ import { MODES, type AppState, type Mode, type Named, type UpdateState } from ".
 import { AddQuest } from "./AddQuest";
 import { applyIcon } from "./app-icon";
 import { ChecklistView } from "./ChecklistView";
-import { MODE_NAMES } from "./format";
+import { MODE_NAMES, releaseUrl } from "./format";
 import { QuestDetails } from "./QuestDetails";
 import { QuestList } from "./QuestList";
 import { SettingsView } from "./SettingsView";
@@ -18,6 +18,8 @@ export interface Raid {
 
 /** Opens the map only while this is recent, so that starting the app does not bring up an old raid. */
 const RAID_START_MS = 10 * 60_000;
+
+const DECLINED_KEY = "declined-update";
 
 type View = "quests" | "checklist" | "settings";
 const VIEWS: { view: View; name: string; short: string; icon: string }[] = [
@@ -35,6 +37,8 @@ export function App() {
   const [raid, setRaid] = useState<Raid>({ map: null, questId: null });
   const [theme, setTheme] = useState(loadTheme);
   const [update, setUpdate] = useState<UpdateState>({ status: "none" });
+  /** The version the user said "Not now" to. It is not announced again. */
+  const [declined, setDeclined] = useState(() => localStorage.getItem(DECLINED_KEY));
 
   useEffect(() => applyTheme(theme), [theme]);
   useEffect(() => {
@@ -106,6 +110,37 @@ export function App() {
             </p>
           ))}
 
+          {update.version && update.version !== declined && (
+            <div className="notice update" role="status">
+              <p>
+                {update.status === "downloading"
+                  ? `Downloading version ${update.version}. The app restarts when it is done.`
+                  : update.downloadFailed
+                    ? `Version ${update.version} could not be downloaded.`
+                    : `Version ${update.version} is available. You have ${version}.`}
+              </p>
+              {update.status === "available" && (
+                <>
+                  <button className="primary" onClick={() => void window.tracker.installUpdate()}>
+                    {update.downloadFailed ? "Try again" : "Update and restart"}
+                  </button>
+                  <a href={releaseUrl(update.version)} target="_blank" rel="noreferrer">
+                    What's new
+                  </a>
+                  <button
+                    className="link"
+                    onClick={() => {
+                      localStorage.setItem(DECLINED_KEY, update.version!);
+                      setDeclined(update.version!);
+                    }}
+                  >
+                    Not now
+                  </button>
+                </>
+              )}
+            </div>
+          )}
+
           {view === "settings" ? (
             <SettingsView state={state} update={update} theme={theme} onTheme={setTheme} />
           ) : !state.logsDir && active.length === 0 && !adding ? (
@@ -170,9 +205,9 @@ export function App() {
               : `Viewing ${MODE_NAMES[mode]}. The game was last in ${MODE_NAMES[gameMode]}`}
           {gameRaid && `. Last map loaded: ${gameRaid.map.name}, ${gameRaid.time.slice(0, 16)}`}
         </span>
-        {update.status === "ready" && (
-          <button className="link" title="It is also installed when you close the app" onClick={() => void window.tracker.installUpdate()}>
-            Restart to update to {update.version}
+        {update.version && update.version === declined && (
+          <button className="link" onClick={() => setView("settings")}>
+            {update.status === "downloading" ? `Downloading ${update.version}` : `Version ${update.version} is available`}
           </button>
         )}
         <span className="muted">version {version}</span>

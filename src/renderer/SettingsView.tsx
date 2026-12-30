@@ -2,7 +2,7 @@ import { useState } from "react";
 import { version } from "../../package.json";
 import { MODES, type AppState, type UpdateState } from "../shared/types";
 import { iconUrl } from "./app-icon";
-import { MODE_NAMES } from "./format";
+import { MODE_NAMES, releaseUrl } from "./format";
 import { ACCENTS, BACKGROUNDS, DEFAULT_THEME, ICONS, parseColour, type Theme } from "./theme";
 
 interface Props {
@@ -64,16 +64,19 @@ export function SettingsView({ state, update, theme, onTheme }: Props) {
               <dt>version</dt>
               <dd>{version}</dd>
               <dt>status</dt>
-              <dd className={update.status === "ready" ? "accent" : ""} role="status">
+              <dd className={update.version ? "accent" : ""} role="status">
                 {updateText(update)}
               </dd>
             </dl>
-            <p className="muted">New versions are downloaded by themselves and installed when you close the app.</p>
+            <p className="muted">The app looks for a new version every hour and tells you. It only downloads and installs one when you choose to.</p>
             <div className="actions">
-              {update.status === "ready" ? (
-                <button className="primary" onClick={() => void window.tracker.installUpdate()}>
-                  Restart to update
-                </button>
+              {update.status === "available" && update.version ? (
+                <>
+                  <button className="primary" onClick={() => void window.tracker.installUpdate()}>
+                    Update and restart
+                  </button>
+                  <Link to={releaseUrl(update.version)}>What's new</Link>
+                </>
               ) : (
                 <button disabled={!["latest", "failed"].includes(update.status)} onClick={() => void window.tracker.checkForUpdate()}>
                   Check now
@@ -167,7 +170,7 @@ export function SettingsView({ state, update, theme, onTheme }: Props) {
   );
 }
 
-function updateText({ status, version }: UpdateState): string {
+function updateText({ status, version, downloadFailed }: UpdateState): string {
   switch (status) {
     case "none":
       return "only in the installed app";
@@ -175,10 +178,10 @@ function updateText({ status, version }: UpdateState): string {
       return "looking for a new version";
     case "latest":
       return "up to date";
+    case "available":
+      return downloadFailed ? `${version} could not be downloaded` : `${version} is available`;
     case "downloading":
       return `downloading ${version}`;
-    case "ready":
-      return `${version} is ready`;
     case "failed":
       return "could not check. The app tries again every hour";
   }

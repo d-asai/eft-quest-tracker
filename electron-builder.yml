@@ -23,7 +23,7 @@ nsis:
   oneClick: false
   perMachine: false
   artifactName: EFT-Quest-Tracker-Setup-${version}.${ext}
-# The app looks for new versions here. Versions up to 0.1.10 look in eft-quest-tracker-releases.
+# The app looks for new versions here.
 publish:
   provider: github
   owner: d-asai
