@@ -1,6 +1,10 @@
+<img src="build/icon.png" alt="" width="72" align="right">
+
 # EFT Quest Tracker
 
 A Windows app that shows your active Escape from Tarkov quests while you play, what to bring, and where to go on an interactive map.
+
+![Quests numbered on the map of Customs, in the same colours as in the list](docs/images/customs.png)
 
 It only reads the game's log files. It does not read game memory, change game files, look at network traffic or send input to the game. It is not affiliated with Battlestate Games.
 
@@ -10,10 +14,29 @@ Download the newest `EFT-Quest-Tracker-Setup` from [Releases](https://github.com
 
 ## What it does
 
-- Shows active quests for PvP, PvE and seasonal, live from the game logs. The logs do not record objective progress, so you tick objectives off yourself.
-- Numbers your quests on the map of each location, with their objectives, locked doors, and loose key and item spawns. Maps can be turned.
-- Lists the keys and items to bring to each location.
-- Shows the wiki guide of each quest, and finds the quests that use an item or key.
+**Follows your quests by itself.** It reads the game logs and keeps PvP, PvE and seasonal quests apart. The logs do not record objective progress, so you tick objectives off yourself.
+
+**Shows where to go.** Every quest has its own number and colour on the map. Click one to see only its places, with the ways out and the bosses still there.
+
+![One quest picked, with its objectives in the list and on the map](docs/images/one-quest.png)
+
+**Covers 13 maps.** Turn them the way you like, switch floors, and swap between the drawing and the satellite picture where there are both.
+
+![Streets of Tarkov, turned a quarter to the right](docs/images/rotated.png)
+
+**Tells you what to bring.** Keys, items to plant and quest items for each map, with where they can spawn.
+
+![The items to bring to Customs, laid out like the stash](docs/images/items.png)
+
+**Has the guide at hand.** Each quest shows its guide from the wiki, such as the parts for a Gunsmith build.
+
+![A Gunsmith quest with its specifications and an example build](docs/images/quest.png)
+
+**Answers "do I need this?"** Search for an item or key to see which quests use it.
+
+![Searching for a Salewa and finding the quests that need it](docs/images/search.png)
+
+The pictures show an example profile.
 
 ## Build it yourself
 
