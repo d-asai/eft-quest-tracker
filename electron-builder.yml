@@ -19,8 +19,8 @@ npmRebuild: false
 win:
   target: nsis
 nsis:
-  # Installs for the current user only, so it needs no administrator rights.
-  oneClick: true
+  # Installs for the current user only, so it needs no administrator rights. build/installer.nsh asks for the folder.
+  oneClick: false
   perMachine: false
   artifactName: EFT-Quest-Tracker-Setup-${version}.${ext}
 # Only the installers are public. The app looks for new versions there.
