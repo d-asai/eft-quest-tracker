@@ -42,12 +42,41 @@ export function rotate(lat: number, lng: number, degrees: number): { lat: number
   return { lat: lng * sin + lat * cos, lng: lng * cos - lat * sin };
 }
 
-/** Where a game position lands on the drawing, in pixels at zoom 0. */
-export function toPixel(position: Pick<Position, "x" | "z">, { transform, rotation }: Pick<MapConfig, "transform" | "rotation">): { x: number; y: number } {
+interface Point {
+  x: number;
+  y: number;
+}
+type Projection = Pick<MapConfig, "transform" | "rotation">;
+
+/** Turns a point on the screen around the corner of the map, by quarter turns to the right. */
+export function turn({ x, y }: Point, quarters: number): Point {
+  const turns = ((quarters % 4) + 4) % 4;
+  return turns === 1 ? { x: -y, y: x } : turns === 2 ? { x: -x, y: -y } : turns === 3 ? { x: y, y: -x } : { x, y };
+}
+
+/** Where a game position lands on the map, in pixels at zoom 0. */
+export function toPixel(position: Pick<Position, "x" | "z">, { transform, rotation }: Projection, quarters = 0): Point {
   const [scaleX, marginX, scaleY, marginY] = transform;
   const { lat, lng } = rotate(position.z, position.x, rotation);
-  return { x: lng * scaleX + marginX, y: lat * -scaleY + marginY };
+  return turn({ x: lng * scaleX + marginX, y: lat * -scaleY + marginY }, quarters);
 }
+
+/** The opposite of toPixel. */
+export function fromPixel(point: Point, { transform, rotation }: Projection, quarters = 0): Pick<Position, "x" | "z"> {
+  const [scaleX, marginX, scaleY, marginY] = transform;
+  const { x, y } = turn(point, -quarters);
+  const { lat, lng } = rotate((y - marginY) / -scaleY, (x - marginX) / scaleX, -rotation);
+  return { x: lng, z: lat };
+}
+
+/** The picture tile that belongs at a place in the grid of a turned map. */
+export function turnedTile({ x, y }: Point, quarters: number): Point {
+  const middle = turn({ x: x + 0.5, y: y + 0.5 }, -quarters);
+  return { x: middle.x - 0.5, y: middle.y - 0.5 };
+}
+
+/** The angle of a name on a turned map, never upside down. */
+export const turnedAngle = (angle: number, quarters: number) => ((((angle + quarters * 90 + 90) % 180) + 180) % 180) - 90;
 
 /** Leaflet wants [lat, lng], which is [z, x]. */
 export const toLatLng = (position: Pick<Position, "x" | "z">): [number, number] => [position.z, position.x];

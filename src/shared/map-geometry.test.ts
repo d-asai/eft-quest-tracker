@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import maps from "../data/maps.json";
-import { floorsAt, isInside, toPixel, type MapConfig } from "./map-geometry";
+import { floorsAt, fromPixel, isInside, toPixel, turnedAngle, turnedTile, type MapConfig } from "./map-geometry";
 
 const config = (name: string) => (maps as unknown as MapConfig[]).find((map) => map.names.includes(name))!;
 
@@ -21,6 +21,36 @@ test("the axes are swapped and scaled the way tarkov.dev does it", () => {
   const quarter = toPixel({ x: 5, z: 7 }, { ...plain, rotation: 90 });
   expect(quarter.x).toBeCloseTo(-4);
   expect(quarter.y).toBeCloseTo(5);
+});
+
+test("a turned map keeps every position, on every map", () => {
+  const door = { x: 233.55, z: 159.7 };
+  for (const map of maps as unknown as MapConfig[]) {
+    const { x, y } = toPixel(door, map);
+    const right = toPixel(door, map, 1);
+    // A quarter turn to the right moves what was at the top to the right.
+    expect(right.x).toBeCloseTo(-y);
+    expect(right.y).toBeCloseTo(x);
+    for (const quarters of [0, 1, 2, 3]) {
+      const back = fromPixel(toPixel(door, map, quarters), map, quarters);
+      expect(back.x).toBeCloseTo(door.x);
+      expect(back.z).toBeCloseTo(door.z);
+    }
+  }
+});
+
+test("a turned map asks for the tile that shows the same place", () => {
+  for (const quarters of [0, 1, 2, 3]) {
+    const [size, map] = [256, config("customs")];
+    const place = { x: 233.55, z: 159.7 };
+    const tileOf = ({ x, y }: { x: number; y: number }) => ({ x: Math.floor((x * 8) / size), y: Math.floor((y * 8) / size) });
+    expect(turnedTile(tileOf(toPixel(place, map, quarters)), quarters)).toEqual(tileOf(toPixel(place, map)));
+  }
+});
+
+test("names on a turned map are never upside down", () => {
+  expect([0, 1, 2, 3].map((quarters) => turnedAngle(-90, quarters))).toEqual([-90, 0, -90, 0]);
+  expect([0, 1, 2, 3].map((quarters) => turnedAngle(10, quarters))).toEqual([10, -80, 10, -80]);
 });
 
 test("known Customs doors land where they are on the drawing", () => {

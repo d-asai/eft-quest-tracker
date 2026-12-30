@@ -1,5 +1,6 @@
 import { bossRef, EXTRACT_SIDES, extractRef, percent } from "../shared/markers";
 import type { Boss, Extract, MapSpots, Named } from "../shared/types";
+import { Chip } from "./Chip";
 import { GameImage } from "./GameImage";
 
 interface Props {
@@ -72,7 +73,7 @@ export function MapInfo({ map, spots, drawn, selected, onSelect }: Props) {
             <ul>
               {extracts.map(({ ref, name: extract, side, cost }) => (
                 <li key={ref} className={row(ref)}>
-                  <span className={`pin ${side === "scav" ? "scavExtract" : "extract"}`} />
+                  <Chip kind={side === "scav" ? "scavExtract" : "extract"} />
                   {name(ref, extract, true)}
                   <span className="muted">{side !== "scav" && EXTRACT_SIDES[side]}</span>
                   {cost && <p className="about">Costs {cost}</p>}

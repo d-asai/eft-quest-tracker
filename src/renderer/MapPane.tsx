@@ -2,34 +2,43 @@ import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { groupNearby, textBox, withoutOverlaps, type Box } from "../shared/map-layout";
-import { boundsToLatLng, floorsAt, rotate, toLatLng, type MapConfig } from "../shared/map-geometry";
+import { boundsToLatLng, floorsAt, fromPixel, toLatLng, toPixel, turnedAngle, turnedTile, type MapConfig } from "../shared/map-geometry";
 import { questRef, type MapMarker, type MarkerKind } from "../shared/markers";
+import { Chip, chipHtml, FIXED, KINDS, questColour } from "./Chip";
 import { floorImage, loadDrawing } from "./map-drawing";
 
 interface Props {
   config: MapConfig;
   markers: MapMarker[];
-  /** Markers with this ref are highlighted. */
+  /** The number in the quest list, by questRef(). */
+  numbers: ReadonlyMap<string, number>;
+  /** Markers with this ref are pointed out. */
   selected: string | null;
+  /** What the selected entry is called. */
+  selectedName: string;
+  onSelect(ref: string | null): void;
 }
 
-const EXIT = "M13 4H5v16h8M10 12h11M17 8l4 4-4 4";
-/** Most important first: where pins overlap, the first kind is the one shown. The icons are flag, magnifier, padlock, exit, exit, skull, key and box. */
-const KINDS: { kind: MarkerKind; name: string; icon: string }[] = [
-  { kind: "objective", name: "Objectives", icon: "M7 21V4h11l-3 4 3 4H7" },
-  { kind: "questItem", name: "Quest items", icon: "M10 4a6 6 0 1 0 0 12 6 6 0 0 0 0-12zM14.5 14.5 21 21" },
-  { kind: "door", name: "Locked doors", icon: "M5 11h14v9H5zM8 11V8a4 4 0 0 1 8 0v3" },
-  { kind: "extract", name: "Extracts", icon: EXIT },
-  { kind: "scavExtract", name: "Scav-only extracts", icon: EXIT },
-  { kind: "boss", name: "Bosses", icon: "M7 17a7.5 7.5 0 1 1 10 0v3H7zM9.5 11.5v.1M14.5 11.5v.1M12 20v-3" },
-  { kind: "keySpawn", name: "Key spawns", icon: "M7 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM11 12h10M17 12v4M21 12v3" },
-  { kind: "itemSpawn", name: "Item spawns", icon: "M4 8l8-4 8 4v8l-8 4-8-4zM4 8l8 4 8-4M12 12v8" },
-];
-/** Shown on every floor and with their names, because they matter in every raid. */
-const ALWAYS_CLEAR: ReadonlySet<MarkerKind> = new Set(["extract", "scavExtract", "boss"]);
-const iconOf = (kind: MarkerKind) => KINDS.find((entry) => entry.kind === kind)!.icon;
-const PIN_SIZE = 26;
-const DOT_SIZE = 12;
+const PIN_HEIGHT = 22;
+/** As wide as the chips in styles.css. */
+const CHIP_WIDTH = 22;
+const WIDE_CHIP_WIDTH = 36;
+const MAX_CHIPS = 3;
+const DOT_SIZE = 10;
+/** Item and key spawns are only shown for the quest you pick, unless you switch them on. */
+const HIDDEN_AT_FIRST = ["scavExtract", "keySpawn", "itemSpawn"];
+const LAYERS_KEY = "map-layers";
+function savedLayers(): ReadonlySet<string> {
+  try {
+    const hidden: unknown = JSON.parse(localStorage.getItem(LAYERS_KEY) ?? "null");
+    if (Array.isArray(hidden)) return new Set(hidden.map(String));
+  } catch {
+    // Falls back to the default below.
+  }
+  return new Set(HIDDEN_AT_FIRST);
+}
+const turnKey = (config: MapConfig) => `map-turn/${config.names[0]}`;
+const savedTurn = (config: MapConfig) => [0, 1, 2, 3].find((quarters) => String(quarters) === localStorage.getItem(turnKey(config))) ?? 0;
 /** Which maps are shown differently from their default, kept on this PC. */
 type View = "drawing" | "satellite";
 const viewKey = (config: MapConfig) => `map-view/${config.names[0]}`;
@@ -48,9 +57,8 @@ const DRAWING_CREDIT =
   '<a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank">CC BY-NC-SA 4.0</a> | Data: <a href="https://tarkov.dev/" target="_blank">tarkov.dev</a>';
 const SATELLITE_CREDIT = 'Map and data: <a href="https://tarkov.dev/" target="_blank">tarkov.dev</a>';
 
-export function MapPane({ config, markers, selected }: Props) {
+export function MapPane({ config, markers, numbers, selected, selectedName, onSelect }: Props) {
   const container = useRef<HTMLDivElement>(null);
-  const [map, setMap] = useState<L.Map | null>(null);
   const [svg, setSvg] = useState("");
   const mainFloor = config.mainFloor ?? "Main level";
   const [floor, setFloor] = useState(mainFloor);
@@ -59,7 +67,13 @@ export function MapPane({ config, markers, selected }: Props) {
   const [attempt, setAttempt] = useState(0);
   const [zoom, setZoom] = useState(0);
   const wholeMap = useRef(0);
-  const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set(["scavExtract"]));
+  const [hidden, setHidden] = useState(savedLayers);
+  /** Quarter turns to the right. */
+  const [chosenTurn, setChosenTurn] = useState(() => savedTurn(config));
+  /** The map with the turn it was made for. Turning makes a new one. */
+  const [{ map, quarters }, setShown] = useState<{ map: L.Map | null; quarters: number }>({ map: null, quarters: 0 });
+  /** Where the map was before it was turned, unless all of it was in view. */
+  const lastView = useRef<{ center: L.LatLng; zoom: number } | null>(null);
 
   const placed = useMemo(() => {
     return markers.map((marker) => {
@@ -70,7 +84,7 @@ export function MapPane({ config, markers, selected }: Props) {
 
   useEffect(() => {
     const created = L.map(container.current!, {
-      crs: createCrs(config),
+      crs: createCrs(config, chosenTurn),
       minZoom: 0,
       maxZoom: config.maxZoom,
       zoomSnap: 0.25,
@@ -79,22 +93,24 @@ export function MapPane({ config, markers, selected }: Props) {
     created.attributionControl.setPrefix(false);
     created.fitBounds(boundsToLatLng(config.bounds));
     wholeMap.current = created.getZoom();
+    if (lastView.current) created.setView(lastView.current.center, lastView.current.zoom, { animate: false });
     setZoom(created.getZoom());
     created.on("zoomend", () => setZoom(created.getZoom()));
     const resized = new ResizeObserver(() => created.invalidateSize());
     resized.observe(container.current!);
-    setMap(created);
+    setShown({ map: created, quarters: chosenTurn });
     let current = true;
     if (config.drawing) void loadDrawing(config.drawing.file).then((text) => current && setSvg(text));
     return () => {
       current = false;
+      lastView.current = created.getZoom() > wholeMap.current ? { center: created.getCenter(), zoom: created.getZoom() } : null;
       resized.disconnect();
       // Leaflet would otherwise finish a running zoom on the removed map, which fails.
       (created as unknown as { _animatingZoom: boolean })._animatingZoom = false;
       created.remove();
-      setMap(null);
+      setShown({ map: null, quarters: 0 });
     };
-  }, [config]);
+  }, [config, chosenTurn]);
 
   // The chosen floor is drawn over a faded main level.
   useEffect(() => {
@@ -102,7 +118,7 @@ export function MapPane({ config, markers, selected }: Props) {
     if (!map || !svg || !drawing || view !== "drawing") return;
     const upper = config.floors.find(({ name }) => name === floor);
     const attribution = DRAWING_CREDIT.replace("{author}", drawing.author);
-    const urls = [floorImage(svg, drawing.group), ...(upper?.group ? [floorImage(svg, upper.group)] : [])];
+    const urls = [floorImage(svg, drawing.group, quarters), ...(upper?.group ? [floorImage(svg, upper.group, quarters)] : [])];
     const images = urls.map((url, index) =>
       L.imageOverlay(url, boundsToLatLng(drawing.bounds), { opacity: index === 0 && upper ? 0.35 : 1, attribution }).addTo(map),
     );
@@ -110,7 +126,7 @@ export function MapPane({ config, markers, selected }: Props) {
       for (const image of images) image.remove();
       for (const url of urls) URL.revokeObjectURL(url);
     };
-  }, [map, svg, floor, config, view]);
+  }, [map, svg, floor, config, view, quarters]);
 
   useEffect(() => {
     const { tiles } = config;
@@ -119,7 +135,7 @@ export function MapPane({ config, markers, selected }: Props) {
     const urls = [tiles.url, ...(upper?.tiles ? [upper.tiles] : [])];
     let loaded = false;
     const layers = urls.map((url, index) =>
-      L.tileLayer(url, {
+      new TurnedTiles(quarters, url, {
         tileSize: tiles.size,
         bounds: tileBounds(config, tiles.size),
         minNativeZoom: config.minZoom,
@@ -138,21 +154,23 @@ export function MapPane({ config, markers, selected }: Props) {
       for (const layer of layers) layer.remove();
       setUnreachable(false);
     };
-  }, [map, floor, config, view, attempt]);
+  }, [map, floor, config, view, attempt, quarters]);
 
   // Pins and names are laid out again for every zoom level, because that decides what overlaps.
   useEffect(() => {
     if (!map) return;
     const layer = L.layerGroup();
     const closeUp = zoom >= wholeMap.current + CLOSE_UP;
+    // A chosen quest or item has the map to itself, apart from the ways out and the bosses.
+    const alone = selected !== null && !placed.some(({ kind, refs }) => FIXED.has(kind) && refs.includes(selected));
     const shown = placed
-      .map((marker) => {
+      .map((marker): Shown => {
         const highlighted = selected !== null && marker.refs.includes(selected);
         const { x, y } = map.project(toLatLng(marker.position), zoom);
-        // Pins on other floors, and everything that is not selected, shrink to dots.
-        return { ...marker, x, y, highlighted, minor: selected === null ? !marker.floors.includes(floor) && !ALWAYS_CLEAR.has(marker.kind) : !highlighted };
+        // Pins on other floors shrink to dots.
+        return { ...marker, x, y, highlighted, minor: !highlighted && !marker.floors.includes(floor) && !FIXED.has(marker.kind) };
       })
-      .filter((marker) => marker.highlighted || !hidden.has(marker.kind));
+      .filter(({ kind, highlighted }) => highlighted || (!hidden.has(kind) && (!alone || FIXED.has(kind))));
     const rank = (marker: Shown) => (marker.minor ? KINDS.length : 0) + KINDS.findIndex(({ kind }) => kind === marker.kind);
     shown.sort((a, b) => rank(a) - rank(b));
 
@@ -160,31 +178,38 @@ export function MapPane({ config, markers, selected }: Props) {
     const groups = [true, false].flatMap((highlighted) =>
       groupNearby(
         shown.filter((marker) => marker.highlighted === highlighted),
-        PIN_SIZE,
+        PIN_HEIGHT + 4,
       ),
     );
     const obstacles: Box[] = [];
-    for (const group of groups) {
+    const pins = groups.map((group) => {
       const [first] = group;
-      const size = first.minor ? DOT_SIZE : PIN_SIZE;
-      obstacles.push({ x: first.x - size / 2, y: first.y - size / 2, width: size, height: size });
-      layer.addLayer(createPin(group, floor));
-      for (const { outline, minor, highlighted } of group) {
+      const chips = chipsOf(group, numbers, selected);
+      const [width, height] = first.minor ? [DOT_SIZE, DOT_SIZE] : [chips.reduce((sum, chip) => sum + chip.width, 0), PIN_HEIGHT];
+      obstacles.push({ x: first.x - width / 2, y: first.y - height / 2, width, height });
+      layer.addLayer(createPin(group, chips, [width, height], floor, numbers, onSelect));
+      for (const { outline, minor, refs } of group) {
         if (outline.length < 3 || minor) continue;
-        layer.addLayer(L.polygon(outline.map(toLatLng), { className: highlighted ? "zone highlighted" : "zone", interactive: false }));
+        const number = numbersOf(refs, numbers, selected)[0];
+        layer.addLayer(L.polygon(outline.map(toLatLng), { className: `zone ${number === undefined ? "" : questColour(number)}`, interactive: false }));
       }
-    }
+      return { group, width };
+    });
 
     // Names go to the right of their pin, unless they would leave the map there.
     const edge = Math.max(...boundsToLatLng(config.bounds).map((corner) => map.project(corner, zoom).x));
-    const names = groups
-      .filter(([first]) => !first.minor && (first.highlighted || closeUp || ALWAYS_CLEAR.has(first.kind)))
-      .map(([first, ...others]) => {
-        const name = [...new Set([first, ...others].map((marker) => pinName(marker, floor, selected)))].join(", ");
+    const isNamed = ({ minor, highlighted, kind }: Shown) => !minor && (highlighted || closeUp || FIXED.has(kind));
+    const names = pins
+      .filter(({ group: [first] }) => isNamed(first))
+      .map(({ group: [first, ...others], width: pinWidth }) => {
+        const name = [...new Set([first, ...others.filter(isNamed)].map((marker) => pinName(marker, floor, selected)))].join(", ");
         const width = Math.min(textWidth(name, 11), MAX_NAME_WIDTH) + 8;
         const spot = (side: "left" | "right") => {
-          const x = side === "right" ? first.x + PIN_SIZE / 2 + 5 : first.x - PIN_SIZE / 2 - 5 - width;
-          return { box: { x, y: first.y - 9, width, height: 18 }, layer: createPinName(first, name, side) };
+          const away = pinWidth / 2 + 4;
+          return {
+            box: { x: side === "right" ? first.x + away : first.x - away - width, y: first.y - 9, width, height: 18 },
+            layer: createPinName(first, name, side, away),
+          };
         };
         const right = spot("right");
         // Moving to a selection leaves room on the right only.
@@ -200,13 +225,14 @@ export function MapPane({ config, markers, selected }: Props) {
           .map((label) => {
             const { x, y } = map.project(labelSpot(label), zoom);
             const size = labelSize(label);
-            return { spots: [{ box: textBox(x, y, textWidth(label.text, size), size * 1.3, label.rotation ?? 0), layer: createLabel(label) }] };
+            const angle = labelAngle(label, quarters);
+            return { spots: [{ box: textBox(x, y, textWidth(label.text, size), size * 1.3, angle), layer: createLabel(label, angle) }] };
           });
     for (const name of withoutOverlaps([...names, ...places], obstacles)) layer.addLayer(name.layer);
 
     layer.addTo(map);
     return () => void layer.remove();
-  }, [map, zoom, placed, selected, floor, hidden, config]);
+  }, [map, zoom, placed, numbers, selected, floor, hidden, config, quarters]);
 
   // How far the map can be dragged. A few extracts are well outside it, and have to stay within reach.
   useEffect(() => {
@@ -215,19 +241,30 @@ export function MapPane({ config, markers, selected }: Props) {
     map?.setMaxBounds(reach.pad(0.5));
   }, [map, placed, config]);
 
-  // Selecting something moves the map to its markers. The first one decides the floor: doors come before key spawns.
+  // Selecting something moves the map to its markers, and letting go of it shows the whole map and the earlier floor again. The first one decides the floor: doors come before key spawns.
   const latest = useRef(placed);
   latest.current = placed;
+  /** The floor before anything was selected, or null while nothing is. */
+  const earlierFloor = useRef<string | null>(null);
   useEffect(() => {
+    if (!map) return;
     const targets = latest.current.filter((marker) => selected !== null && marker.refs.includes(selected));
-    if (!map || targets.length === 0) return;
-    const { floors } = targets[0]!;
-    setFloor((shown) => (floors.includes(shown) ? shown : floors[0]!));
-    const bounds = L.latLngBounds(targets.map((marker) => toLatLng(marker.position)));
+    let bounds = L.latLngBounds(targets.map((marker) => toLatLng(marker.position)));
+    let options: L.FitBoundsOptions = { paddingTopLeft: [80, 80], paddingBottomRight: [270, 80], maxZoom: config.maxZoom - 1.5 };
+    if (targets.length > 0) {
+      const { floors } = targets[0]!;
+      earlierFloor.current ??= floor;
+      setFloor((shown) => (floors.includes(shown) ? shown : floors[0]!));
+    } else if (earlierFloor.current !== null) {
+      setFloor(earlierFloor.current);
+      earlierFloor.current = null;
+      bounds = L.latLngBounds(boundsToLatLng(config.bounds));
+      options = {};
+    } else return;
     const show = () => {
       // Leaflet ignores a move while it is still zooming to the previous one.
       if ((map as unknown as { _animatingZoom: boolean })._animatingZoom) return void map.once("moveend", show);
-      map.fitBounds(bounds, { paddingTopLeft: [80, 80], paddingBottomRight: [270, 80], maxZoom: config.maxZoom - 1.5 });
+      map.fitBounds(bounds, options);
     };
     show();
     return () => void map.off("moveend", show);
@@ -238,12 +275,34 @@ export function MapPane({ config, markers, selected }: Props) {
     setHidden((shown) => {
       const next = new Set(shown);
       if (!next.delete(name)) next.add(name);
+      localStorage.setItem(LAYERS_KEY, JSON.stringify([...next]));
       return next;
     });
+  const rotateMap = (by: number) => {
+    const next = (chosenTurn + by + 4) % 4;
+    localStorage.setItem(turnKey(config), String(next));
+    setChosenTurn(next);
+  };
+  const layerBox = ({ kind, name }: (typeof KINDS)[number]) => (
+    <label key={kind} className="filter">
+      <input type="checkbox" checked={!hidden.has(kind)} onChange={() => toggle(kind)} />
+      <Chip kind={kind} />
+      {name} <span className="muted">{placed.filter((marker) => marker.kind === kind).length}</span>
+    </label>
+  );
 
   return (
     <div className="panel map-pane">
       <div className="map-tools">
+        {selected === null ? (
+          <p className="focus muted">{numbers.size > 0 && "Numbers and colours match the quest list. Click a pin or a quest."}</p>
+        ) : (
+          <div className="focus">
+            {numbers.has(selected) && <Chip number={numbers.get(selected)} />}
+            <strong>{selectedName}</strong>
+            <button onClick={() => onSelect(null)}>Show all quests</button>
+          </div>
+        )}
         {config.drawing && config.tiles && (
           <div className="views" role="group" aria-label="Map style">
             {(["drawing", "satellite"] as const).map((name) => (
@@ -272,29 +331,36 @@ export function MapPane({ config, markers, selected }: Props) {
             </select>
           </label>
         )}
-        {KINDS.map(({ kind, name, icon }) => (
-          <label key={kind} className="filter">
-            <input type="checkbox" checked={!hidden.has(kind)} onChange={() => toggle(kind)} />
-            <span className={`pin ${kind}`}>
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <path d={icon} />
-              </svg>
-            </span>{" "}
-            {name} <span className="muted">{placed.filter((marker) => marker.kind === kind).length}</span>
-          </label>
-        ))}
-        {config.labels.length > 0 && (
-          <label className="filter">
-            <input type="checkbox" checked={!hidden.has("labels")} onChange={() => toggle("labels")} /> Place names
-          </label>
-        )}
-        {config.floors.length > 0 && (
-          <span className="muted other-floors">
-            <span className="pin minor" /> Small dot: {selected === null ? "other floor" : "not selected"}
-          </span>
-        )}
+        <button popoverTarget="map-layers">Layers</button>
+        <div id="map-layers" popover="auto" className="layers">
+          <h3>Your quests</h3>
+          {KINDS.filter(({ kind }) => !FIXED.has(kind)).map(layerBox)}
+          <p className="muted">Key and item spawns of a quest always show when you click it.</p>
+          <h3>The map</h3>
+          {KINDS.filter(({ kind }) => FIXED.has(kind)).map(layerBox)}
+          {config.labels.length > 0 && (
+            <label className="filter">
+              <input type="checkbox" checked={!hidden.has("labels")} onChange={() => toggle("labels")} /> Place names
+            </label>
+          )}
+          {config.floors.length > 0 && <p className="muted">A small dot is on another floor.</p>}
+        </div>
       </div>
-      <div ref={container} className="map" />
+      <div className="map-box">
+        <div ref={container} className="map" />
+        <div className="turn" role="group" aria-label="Rotate map">
+          <button aria-label="Rotate left" title="Rotate left" onClick={() => rotateMap(-1)}>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M4 4v6h6M4.6 10A8 8 0 1 1 4 14" />
+            </svg>
+          </button>
+          <button aria-label="Rotate right" title="Rotate right" onClick={() => rotateMap(1)}>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M20 4v6h-6M19.4 10A8 8 0 1 0 20 14" />
+            </svg>
+          </button>
+        </div>
+      </div>
       {unreachable ? (
         <p className="map-note">
           The satellite map could not be loaded from tarkov.dev. <button onClick={() => setAttempt(attempt + 1)}>Try again</button>
@@ -321,20 +387,45 @@ function tileBounds(config: MapConfig, size: number): L.LatLngBounds {
   );
 }
 
-function createCrs({ transform: [scaleX, marginX, scaleY, marginY], rotation }: MapConfig): L.CRS {
+function createCrs(config: MapConfig, quarters = 0): L.CRS {
   return L.Util.extend({}, L.CRS.Simple, {
-    transformation: new L.Transformation(scaleX, marginX, -scaleY, marginY),
+    // The projection already gives pixels.
+    transformation: new L.Transformation(1, 0, 1, 0),
     projection: L.Util.extend({}, L.Projection.LonLat, {
       project: ({ lat, lng }: L.LatLng) => {
-        const turned = rotate(lat, lng, rotation);
-        return new L.Point(turned.lng, turned.lat);
+        const { x, y } = toPixel({ x: lng, z: lat }, config, quarters);
+        return new L.Point(x, y);
       },
-      unproject: ({ x, y }: L.Point) => {
-        const turned = rotate(y, x, -rotation);
-        return new L.LatLng(turned.lat, turned.lng);
-      },
+      unproject: (point: L.Point) => L.latLng(toLatLng(fromPixel(point, config, quarters))),
     }),
   }) as L.CRS;
+}
+
+/** Tiles for a turned map: each place in the grid gets the tile that belongs there, turned as well. */
+class TurnedTiles extends L.TileLayer {
+  constructor(
+    private quarters: number,
+    url: string,
+    options: L.TileLayerOptions,
+  ) {
+    super(url, options);
+  }
+
+  override getTileUrl(coords: L.Coords): string {
+    const { x, y } = turnedTile(coords, this.quarters);
+    return super.getTileUrl(Object.assign(L.point(x, y), { z: coords.z }) as L.Coords);
+  }
+
+  override createTile(coords: L.Coords, done: L.DoneCallback): HTMLElement {
+    const image = super.createTile(coords, done);
+    if (this.quarters === 0) return image;
+    // Leaflet moves the tile itself, so the picture is turned inside a box.
+    const box = document.createElement("div");
+    image.className = "turned-tile";
+    image.style.transform = `rotate(${this.quarters * 90}deg)`;
+    box.append(image);
+    return box;
+  }
 }
 
 type Shown = MapMarker & { floors: string[]; x: number; y: number; highlighted: boolean; minor: boolean };
@@ -342,7 +433,7 @@ type Shown = MapMarker & { floors: string[]; x: number; y: number; highlighted: 
 /** What a selected entry is called is clear from the checklist, so its pins say what is there. A quest has different things to name. */
 function pinName({ kind, title, details, highlighted, floors }: Shown, floor: string, selected: string | null): string {
   if (!highlighted) return title;
-  const name = kind === "questItem" || ALWAYS_CLEAR.has(kind) || (kind !== "objective" && selected?.startsWith(questRef(""))) ? title : (details[0] ?? title);
+  const name = kind === "questItem" || FIXED.has(kind) || (kind !== "objective" && selected?.startsWith(questRef(""))) ? title : (details[0] ?? title);
   return floors.includes(floor) ? name : `${name} (${floors.join(" or ")})`;
 }
 
@@ -354,39 +445,86 @@ function textWidth(value: string, size: number): number {
   return measure.measureText(value).width;
 }
 
-/** One pin for everything at about the same spot. Clicking it lists what is there. */
-function createPin(group: [Shown, ...Shown[]], floor: string): L.Layer {
-  const [first] = group;
-  const size = first.minor ? DOT_SIZE : PIN_SIZE;
-  const title = [...new Set(group.map((marker) => marker.title))].join(", ");
-  const elsewhere = first.floors.includes(floor) ? "" : ` (${first.floors.join(" or ")})`;
-  return L.marker(toLatLng(first.position), {
-    icon: L.divIcon({
-      className: `pin ${first.kind} ${first.highlighted ? "highlighted" : ""} ${first.minor ? "minor" : ""}`,
-      html: first.minor ? "" : `${iconSvg(first.kind)}${group.length > 1 ? `<b>${group.length}</b>` : ""}`,
-      iconSize: [size, size],
-    }),
-    alt: title,
-    zIndexOffset: first.highlighted ? 1000 : first.minor ? -1000 : 0,
-  })
-    .bindTooltip(text(title + elsewhere))
-    .bindPopup(popup(group), { maxHeight: 260 });
+interface PinChip {
+  html: string;
+  width: number;
 }
 
-const iconSvg = (kind: MarkerKind) => `<svg viewBox="0 0 24 24"><path d="${iconOf(kind)}"/></svg>`;
+/** The numbers of the quests a marker belongs to. Picking one quest leaves out the others. */
+function numbersOf(refs: string[], numbers: ReadonlyMap<string, number>, selected: string | null): number[] {
+  const chosen = selected === null ? undefined : numbers.get(selected);
+  if (chosen !== undefined && refs.includes(selected!)) return [chosen];
+  return [...new Set(refs.flatMap((ref) => numbers.get(ref) ?? []))].sort((a, b) => a - b);
+}
 
-function createPinName(marker: Shown, name: string, side: "left" | "right"): L.Layer {
-  const icon = L.divIcon({ className: `pin-name ${side}`, html: text(name), iconSize: [0, 0] });
+/** What a pin shows: the number of every quest there, and an icon where it is something else than an objective. */
+function chipsOf(group: Shown[], numbers: ReadonlyMap<string, number>, selected: string | null): PinChip[] {
+  const chips = new Map<string, PinChip>();
+  // The first kind is the most important one, so an objective wins over a key for the same quest.
+  for (const { kind, refs } of group) {
+    const quests = numbersOf(refs, numbers, selected);
+    if (quests.length === 0 && !chips.has(kind)) chips.set(kind, { html: chipHtml({ kind }), width: CHIP_WIDTH });
+    for (const number of quests) {
+      if (chips.has(String(number))) continue;
+      const plain = kind === "objective";
+      chips.set(String(number), { html: chipHtml({ number, kind: plain ? undefined : kind }), width: plain ? CHIP_WIDTH : WIDE_CHIP_WIDTH });
+    }
+  }
+  const all = [...chips.values()];
+  if (all.length <= MAX_CHIPS) return all;
+  return [...all.slice(0, MAX_CHIPS - 1), { html: `<span class="chip">+${all.length - MAX_CHIPS + 1}</span>`, width: CHIP_WIDTH }];
+}
+
+/** One pin for everything at about the same spot. Clicking it lists what is there. */
+function createPin(
+  group: [Shown, ...Shown[]],
+  chips: PinChip[],
+  size: [number, number],
+  floor: string,
+  numbers: ReadonlyMap<string, number>,
+  onSelect: (ref: string) => void,
+): L.Layer {
+  const [first] = group;
+  const title = [...new Set(group.map((marker) => marker.title))].join(", ");
+  const elsewhere = first.floors.includes(floor) ? "" : ` (${first.floors.join(" or ")})`;
+  const number = numbersOf(first.refs, numbers, null)[0];
+  const looks = [first.kind, first.highlighted && "highlighted", first.minor && "minor", first.minor && number !== undefined && questColour(number)];
+  return L.marker(toLatLng(first.position), {
+    icon: L.divIcon({
+      className: `pin ${looks.filter(Boolean).join(" ")}`,
+      html: first.minor ? "" : chips.map(({ html }) => html).join(""),
+      iconSize: size,
+    }),
+    alt: title,
+    zIndexOffset: first.highlighted ? 1000 : first.minor ? -1000 : FIXED.has(first.kind) ? -500 : 0,
+  })
+    .bindTooltip(text(title + elsewhere))
+    .bindPopup(popup(group, numbers, onSelect), { maxHeight: 260 });
+}
+
+function createPinName(marker: Shown, name: string, side: "left" | "right", away: number): L.Layer {
+  const span = text(name);
+  span.style[side === "right" ? "left" : "right"] = `${away}px`;
+  const icon = L.divIcon({ className: `pin-name ${marker.kind}`, html: span, iconSize: [0, 0] });
   return L.marker(toLatLng(marker.position), { icon, interactive: false, keyboard: false, zIndexOffset: 900 });
 }
 
-function popup(group: Shown[]): HTMLElement {
+function popup(group: Shown[], numbers: ReadonlyMap<string, number>, onSelect: (ref: string) => void): HTMLElement {
   const box = document.createElement("div");
   for (const marker of group) {
     const section = document.createElement("section");
-    const icon = document.createElement("span");
-    icon.className = `pin ${marker.kind}`;
-    icon.innerHTML = iconSvg(marker.kind);
+    const marks = document.createElement("div");
+    marks.className = "marks";
+    if (FIXED.has(marker.kind)) marks.innerHTML = chipHtml({ kind: marker.kind });
+    for (const ref of new Set(marker.refs)) {
+      const number = numbers.get(ref);
+      if (number === undefined) continue;
+      const pick = document.createElement("button");
+      pick.title = "Show only this quest";
+      pick.innerHTML = chipHtml({ number });
+      pick.addEventListener("click", () => onSelect(ref));
+      marks.append(pick);
+    }
     const words = document.createElement("div");
     const title = document.createElement("strong");
     title.textContent = marker.title;
@@ -396,7 +534,7 @@ function popup(group: Shown[]): HTMLElement {
       row.textContent = line;
       words.append(row);
     }
-    section.append(icon, words);
+    section.append(marks, words);
     box.append(section);
   }
   return box;
@@ -413,9 +551,13 @@ type Label = MapConfig["labels"][number];
 const labelSpot = ({ position: [x = 0, z = 0] }: Label) => L.latLng(z, x);
 const labelSize = ({ size = 100 }: Label) => Math.max(10, Math.round((12 * size) / 100));
 
-function createLabel(label: Label): L.Layer {
+const STREET = /\b(St|Ave)\.$/;
+/** Names that follow a street turn with the map. The others stay level. */
+const labelAngle = ({ text, rotation = 0 }: Label, quarters: number) => (rotation || STREET.test(text) ? turnedAngle(rotation, quarters) : 0);
+
+function createLabel(label: Label, angle: number): L.Layer {
   const span = text(label.text);
-  span.style.transform = `translate(-50%, -50%) rotate(${label.rotation ?? 0}deg)`;
+  span.style.transform = `translate(-50%, -50%) rotate(${angle}deg)`;
   span.style.fontSize = `${labelSize(label)}px`;
   return L.marker(labelSpot(label), {
     icon: L.divIcon({ className: "map-label", html: span, iconSize: [0, 0] }),

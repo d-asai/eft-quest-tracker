@@ -154,10 +154,10 @@ input[type="color"] { width: 34px; padding: 2px; cursor: pointer; }
 
 /* Pre-raid checklist */
 .checklist { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-.maps { flex: none; display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 10px 0; }
-.maps button { border-color: var(--line); color: color-mix(in srgb, var(--text), var(--ground) 12%); }
-.maps button[aria-pressed="true"] { background: var(--picked); border-color: var(--bone); color: var(--bright); }
-.raid-plan { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(280px, 380px) 1fr; gap: 10px; padding: 10px; }
+.raid-plan { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(280px, 340px) 1fr; gap: 10px; padding: 10px; }
+.map-picker { flex: none; height: 44px; margin: 0; padding: 0 10px; border: 0; border-bottom: 1px solid var(--line); background: var(--head); color: var(--bright); font-size: 17px; cursor: pointer; }
+.map-picker option { font-size: 14px; background: var(--panel); }
+.map-picker:focus-visible { outline-offset: -2px; }
 .plan-tabs { display: flex; padding: 0; }
 .plan-tabs .tab { min-height: 29px; }
 .section-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; min-height: 26px; }
@@ -191,20 +191,28 @@ input[type="color"] { width: 34px; padding: 2px; cursor: pointer; }
 .slot input { position: absolute; left: 4px; bottom: 3px; z-index: 2; width: 15px; height: 15px; margin: 0; }
 .picked { position: sticky; bottom: 0; z-index: 3; margin: 8px 0 4px; border: 1px solid var(--edge); background: var(--head); box-shadow: 0 -6px 14px #0008; }
 .picked .entry { margin: 0; padding: 8px 10px; border: 0; }
-.quest-block { margin: 0 0 12px; border: 1px solid var(--line); }
-.quest-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 10px; padding: 6px 10px; background: var(--head); }
-.quest-head .entry-name { flex: 1; }
-.quest-block .objectives label { padding: 7px 10px; }
-.quest-block > .muted { padding: 5px 10px 0; font-size: 12px; }
-.group-head + .quest-block { margin-top: 10px; }
-.needs { background: var(--ground); }
-.needs .entry { margin: 0; padding: 6px 10px; }
+/* One row for each quest. The open one shows what to do. */
+.quest-block { margin: 0 -12px; border-bottom: 1px solid var(--line); }
+.quest-head { width: 100%; display: grid; grid-template-columns: 24px 1fr; align-items: center; gap: 0 10px; padding: 7px 12px; border: 0; background: none; text-align: left; white-space: normal; }
+.quest-head:hover { background: var(--head); }
+.quest-head:focus-visible { outline-offset: -2px; }
+.quest-head .chip { grid-row: 1 / span 2; align-self: start; margin-top: 1px; }
+.quest-head .muted { font-size: 12px; }
+.quest-block.selected { background: var(--ground); box-shadow: inset 2px 0 var(--bone); }
+.quest-block.selected .quest-head { background: var(--picked); }
+.quest-block.selected .entry-name { color: var(--bright); }
+.quest-body { padding: 0 12px 6px 46px; }
+.quest-body > .muted { padding-top: 6px; font-size: 12px; }
+.quest-body .objectives li:first-child { border-top: 0; }
+.panel-body > .group-head:first-child { margin-top: -12px; }
+.needs .entry { margin: 0; padding: 6px 0; }
+.needs .entry.selected { margin: 0 -12px 0 -10px; padding: 6px 12px 6px 10px; }
 .needs .entry-name { font-size: 13.5px; }
 .needs .about { font-size: 12px; }
 .info .entry { grid-template-columns: 32px 1fr auto; align-items: start; }
 .info .face { grid-row: 1 / span 2; }
 .info .face { width: 32px; height: 32px; }
-.info .pin { width: 14px; height: 14px; margin: 3px 0 0 9px; border: 0; border-radius: 3px; box-shadow: none; }
+.info .chip { margin-left: 5px; }
 .info .about { grid-column: 2 / -1; }
 .more { margin-top: 12px; }
 .more > summary { margin-bottom: 8px; cursor: pointer; font-weight: 600; }
@@ -214,51 +222,74 @@ input[type="color"] { width: 34px; padding: 2px; cursor: pointer; }
 .link:hover, .link[aria-pressed="true"] { color: var(--bright); }
 .link:hover { text-decoration: underline; text-underline-offset: 3px; }
 .entry.selected { background: var(--picked); box-shadow: inset 2px 0 var(--bone); }
-.quest-block.selected { border-color: var(--bone); }
-.quest-block.selected .quest-head { background: var(--picked); }
 
 /* Map. Marker colours carry meaning, so they do not follow the theme. */
 .map-pane { position: relative; }
-.map-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 12px; padding: 5px 10px; background: var(--head); border-bottom: 1px solid var(--line); font-size: 12px; }
-.map-tools label { display: flex; align-items: center; gap: 5px; cursor: pointer; }
-.map-tools input[type="checkbox"] { margin: 0; }
+.map-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 12px; min-height: 44px; padding: 5px 10px; background: var(--head); border-bottom: 1px solid var(--line); font-size: 12px; }
+.map-tools label { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+.focus { flex: 1 1 200px; min-width: 0; display: flex; align-items: center; gap: 8px; }
+@media (max-width: 1000px) { p.focus { display: none; } }
+.focus strong { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--bright); font-size: 14px; }
+.layers { width: 270px; margin: 6px 0 0; padding: 4px 12px 12px; background: var(--panel); border: 1px solid var(--edge); color: var(--text); font-size: 13px; position-area: bottom span-left; }
+.layers h3 { margin: 10px 0 4px; font-size: 12px; font-weight: 600; color: var(--muted); }
+.layers label { padding: 4px 0; }
+.layers label .muted { margin-left: auto; }
+.layers input[type="checkbox"] { margin: 0 4px 0 0; }
+.layers p { margin-top: 4px; font-size: 12px; }
 .views { display: flex; }
 .views button { min-height: 24px; padding: 1px 9px; text-transform: capitalize; color: var(--muted); }
 .views button + button { margin-left: -1px; }
 .views button[aria-pressed="true"] { z-index: 1; background: var(--picked); border-color: var(--bone); color: var(--bright); }
-.other-floors { display: flex; align-items: center; gap: 6px; }
-.map-tools .other-floors .pin { width: 10px; height: 10px; background: var(--muted); }
-.map { flex: 1; min-height: 0; background: var(--deep); font: inherit; }
+.map-box { position: relative; flex: 1; min-height: 0; }
+.map { height: 100%; background: var(--deep); font: inherit; }
+/* Below the zoom buttons */
+.turn { position: absolute; top: 76px; left: 10px; z-index: 1000; display: grid; }
+.turn button { display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border-color: var(--line); background: var(--head); }
+.turn button + button { margin-top: -1px; }
+.turn svg { width: 17px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.leaflet-container .turned-tile { display: block; width: 100%; height: 100%; }
 .map-note { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; width: max-content; max-width: 90%; position: absolute; left: 50%; bottom: 32px; z-index: 1000; transform: translateX(-50%); padding: 6px 12px; background: var(--panel); border: 1px solid var(--line); }
 .no-map { align-items: center; justify-content: center; padding: 32px; text-align: center; }
 /* The drawing is toned down, so that the pins are the brightest thing on the map. */
 .map .leaflet-tile-pane { filter: saturate(0.7); }
 .map .leaflet-image-layer { filter: saturate(0.5) brightness(0.72); }
-/* Leaflet positions the pins on the map itself, so .pin must not set a position. */
-.pin { flex: none; display: grid; place-items: center; width: 26px; height: 26px; border: 2px solid #0b0b0d; border-radius: 50%; box-shadow: 0 0 0 1px #ffffff59; }
-.pin svg { width: 16px; fill: none; stroke: #0b0b0d; stroke-width: 2.6; stroke-linejoin: round; stroke-linecap: round; }
-.pin b { position: absolute; top: -9px; right: -9px; min-width: 16px; padding: 0 3px; border-radius: 8px; background: #0b0b0d; color: #fff; box-shadow: 0 0 0 1px #ffffff73; font: 600 11px/16px "Chakra Petch", Bahnschrift, sans-serif; text-align: center; }
-.map-tools .pin, .leaflet-popup-content .pin { width: 20px; height: 20px; border: 0; box-shadow: none; }
-.map-tools .pin svg, .leaflet-popup-content .pin svg { width: 14px; }
-.pin.objective { background: #f5c93a; }
-.pin.questItem { background: #62d394; }
-.pin.door { background: #f2f2ee; border-radius: 5px; }
-.pin.keySpawn { background: #c79df8; }
-.pin.itemSpawn { background: #74c2f7; }
-.pin.extract { background: #b4e051; border-radius: 5px; }
-.pin.scavExtract { background: #f0a05a; border-radius: 5px; }
-.pin.boss { background: #f07a78; }
-.pin.minor { width: 12px; height: 12px; opacity: 0.75; box-shadow: none; }
-.pin.highlighted { outline: 3px solid #ff5a4f; outline-offset: 1px; }
-.zone { stroke: #f5c93a; stroke-width: 1.5; fill: #f5c93a; fill-opacity: 0.1; }
-.zone.highlighted { stroke: #ff5a4f; fill-opacity: 0.2; }
-.pin-name span { position: absolute; left: 18px; top: -9px; max-width: 238px; padding: 0 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; background: #0b0b0dd9; color: #fff; font: 600 11px/18px "Chakra Petch", Bahnschrift, sans-serif; }
-.pin-name.left span { left: auto; right: 18px; }
+/* Leaflet positions the pins on the map itself, so .pin must not set a position. Filled chips belong to quests, dark ones to the map. */
+.pin { display: flex; }
+.chip {
+  --mark: #e6e4da;
+  flex: none; display: flex; align-items: center; justify-content: center; gap: 1px; width: 22px; height: 22px; border: 1.5px solid #0b0b0d; border-radius: 4px;
+  background: var(--mark); color: #0b0b0d; font: 700 13px/1 "Chakra Petch", Bahnschrift, sans-serif;
+}
+.pin .chip:has(svg + *), .pin [class*="quest-"]:has(svg) { width: 36px; }
+.chip svg { width: 14px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linejoin: round; stroke-linecap: round; }
+.chip.none { visibility: hidden; }
+.chip:is(.extract, .scavExtract, .boss) { background: #0b0b0d; color: var(--mark); border-color: var(--mark); }
+.chip.extract, .pin-name.extract { --mark: #a9d154; }
+.chip.scavExtract, .pin-name.scavExtract { --mark: #e39a5b; }
+.chip.boss, .pin-name.boss { --mark: #ee7f7c; }
+.quest-1 { --mark: #f5c93a; }
+.quest-2 { --mark: #69b7ff; }
+.quest-3 { --mark: #ff8a5c; }
+.quest-4 { --mark: #5fd99a; }
+.quest-5 { --mark: #c597ff; }
+.quest-6 { --mark: #ff94c8; }
+.quest-7 { --mark: #45d3d6; }
+.quest-8 { --mark: #d6b083; }
+.quest-9 { --mark: #a5b4ff; }
+.quest-0 { --mark: #f0eee4; }
+.pin.minor { border: 1.5px solid #0b0b0d; border-radius: 50%; background: var(--mark, #e6e4da); opacity: 0.8; }
+.pin.highlighted:is(.extract, .scavExtract, .boss) { outline: 2px solid #fff; outline-offset: 2px; border-radius: 4px; }
+.zone { stroke: var(--mark); stroke-width: 1.5; fill: var(--mark); fill-opacity: 0.14; }
+.pin-name span { position: absolute; top: -9px; max-width: 238px; padding: 0 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; background: #0b0b0dd9; color: #fff; font: 600 11px/18px "Chakra Petch", Bahnschrift, sans-serif; }
+.pin-name:is(.extract, .scavExtract, .boss) span { background: none; color: var(--mark); text-shadow: 0 0 3px #000, 0 0 3px #000, 0 0 3px #000, 0 0 3px #000; }
 .map-label span { position: absolute; white-space: nowrap; color: #c3c7ca; font-family: "Chakra Petch", Bahnschrift, sans-serif; font-weight: 600; text-shadow: 0 0 3px #000, 0 0 3px #000, 0 0 3px #000; }
 .leaflet-popup-content-wrapper, .leaflet-popup-tip, .leaflet-tooltip { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 0; box-shadow: none; }
 .leaflet-tooltip::before { display: none; }
 .leaflet-popup-content { margin: 10px 14px; }
 .leaflet-popup-content section { display: flex; gap: 10px; }
+.marks { flex: none; display: grid; align-content: start; gap: 3px; }
+.marks button { min-height: 0; padding: 0; border: 0; background: none; }
+.marks button:hover .chip { outline: 1px solid #fff; }
 .leaflet-popup-content section + section { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
 .leaflet-container .leaflet-popup-content p { margin: 4px 0 0; }
 .leaflet-container a.leaflet-popup-close-button { color: var(--muted); }

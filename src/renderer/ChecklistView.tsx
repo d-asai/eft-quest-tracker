@@ -3,8 +3,9 @@ import type { Raid } from "./App";
 import mapConfigs from "../data/maps.json";
 import { buildChecklist, isAnyMap, isOnMap, type ChecklistEntry, type EntryKind } from "../shared/checklist";
 import type { MapConfig } from "../shared/map-geometry";
-import { buildMarkers, lootEntries, questRef, type MapMarker } from "../shared/markers";
+import { bossRef, buildMarkers, extractRef, lootEntries, questRef, type MapMarker } from "../shared/markers";
 import type { MapSpots, Mode, ModeState, Named, Objective, Quest } from "../shared/types";
+import { Chip } from "./Chip";
 import { questName } from "./format";
 import { ItemSlot } from "./ItemSlot";
 import { MapInfo } from "./MapInfo";
@@ -18,6 +19,7 @@ interface Props {
   onRaid(raid: Raid): void;
 }
 
+type MapChoice = Named & { quests: number };
 type Tab = "quests" | "items" | "info";
 
 const BRING_GROUPS: [EntryKind, string][] = [
@@ -38,15 +40,8 @@ export function ChecklistView({ mode, state, raid, onRaid }: Props) {
 
   return (
     <main className="checklist">
-      <div className="maps" role="group" aria-label="Map">
-        {maps.map(({ quests, ...entry }) => (
-          <button key={entry.id} aria-pressed={entry.id === map?.id} onClick={() => onRaid({ map: entry, questId: null })}>
-            {entry.name} <span className="count">{quests}</span>
-          </button>
-        ))}
-      </div>
       {map ? (
-        <RaidPlan key={`${map.id}/${raid.questId}`} mode={mode} state={state} map={map} questId={raid.questId} onRaid={onRaid} tab={tab} onTab={setTab} />
+        <RaidPlan key={`${map.id}/${raid.questId}`} mode={mode} state={state} maps={maps} map={map} questId={raid.questId} onRaid={onRaid} tab={tab} onTab={setTab} />
       ) : (
         <p className="empty muted">None of your active quests has anything left to do on a map.</p>
       )}
@@ -57,6 +52,7 @@ export function ChecklistView({ mode, state, raid, onRaid }: Props) {
 interface RaidPlanProps {
   mode: Mode;
   state: ModeState;
+  maps: MapChoice[];
   map: Named;
   /** The quest to point out at first. */
   questId: string | null;
@@ -65,8 +61,10 @@ interface RaidPlanProps {
   onTab(tab: Tab): void;
 }
 
-function RaidPlan({ mode, state, map, questId, onRaid, tab, onTab }: RaidPlanProps) {
+function RaidPlan({ mode, state, maps, map, questId, onRaid, tab, onTab }: RaidPlanProps) {
   const [selected, setSelected] = useState<string | null>(questId && questRef(questId));
+  /** The quest whose objectives are shown. It stays open while one of its items is selected. */
+  const [openId, setOpenId] = useState(questId);
   const list = useMemo(() => buildChecklist(state.active, map.id, state.packed, state.wipeDate), [state, map.id]);
 
   const itemIds = [...new Set([...list.bring, ...list.findHere, ...list.handIn].flatMap((entry) => entry.items.map((item) => item.id)))].sort().join();
@@ -86,6 +84,25 @@ function RaidPlan({ mode, state, map, questId, onRaid, tab, onTab }: RaidPlanPro
   const otherMaps = others.filter((quest) => !itemsHere.includes(quest) && openMaps(quest).length > 0);
   const noMap = others.filter((quest) => !itemsHere.includes(quest) && !otherMaps.includes(quest));
   const select = (ref: string) => setSelected((current) => (current === ref ? null : ref));
+  const isPlaced = (quest: Quest) => Boolean(config) && markers.some((marker) => marker.refs.includes(questRef(quest.id)));
+  const placed = list.quests.filter(isPlaced);
+  const anywhere = list.quests.filter((quest) => !placed.includes(quest));
+  // Numbered from top to bottom. Only quests with a pin get a number.
+  const numbered = [...placed, ...itemsHere.filter(isPlaced)].map((quest) => questRef(quest.id)).join();
+  const numbers = useMemo(() => new Map(numbered.split(",").filter(Boolean).map((ref, index) => [ref, index + 1])), [numbered]);
+  const selectQuest = (ref: string | null) => {
+    const quest = state.active.find(({ id }) => questRef(id) === ref);
+    setSelected(ref);
+    setOpenId(quest?.id ?? null);
+    if (quest) onTab("quests");
+  };
+  const selectedName =
+    [
+      ...state.active.map((quest) => [questRef(quest.id), questName(quest)]),
+      ...[...list.bring, ...list.findHere, ...list.handIn].map((entry) => [entry.id, entry.label]),
+      ...(spots?.extracts ?? []).map(({ name }, index) => [extractRef(index), name]),
+      ...(spots?.bosses ?? []).map(({ id, name }) => [bossRef(id), name]),
+    ].find(([ref]) => ref === selected)?.[1] ?? "";
   const group = (title: string, entries: ChecklistEntry[]) =>
     entries.length > 0 && (
       <>
@@ -128,15 +145,38 @@ function RaidPlan({ mode, state, map, questId, onRaid, tab, onTab }: RaidPlanPro
         needs={needsOf(quest)}
         spots={spots}
         markers={markers}
+        number={numbers.get(questRef(quest.id))}
+        open={quest.id === openId}
         selected={selected}
+        onOpen={() => selectQuest(quest.id === openId ? null : questRef(quest.id))}
         onSelect={select}
       />
     );
   };
+  const blocks = (title: string, quests: Quest[], objectives: (quest: Quest) => Objective[]) =>
+    quests.length > 0 && (
+      <>
+        <GroupHead title={title} count={quests.length} />
+        {quests.map((quest) => block(quest, objectives(quest)))}
+      </>
+    );
+  const here = (quest: Quest) => quest.objectives.filter((objective) => isOnMap(objective, map.id));
 
   return (
     <div className="raid-plan">
       <section className="panel" aria-label="Checklist">
+        <select
+          className="map-picker"
+          aria-label="Map"
+          value={map.id}
+          onChange={(event) => onRaid({ map: maps.find(({ id }) => id === event.target.value)!, questId: null })}
+        >
+          {maps.map(({ id, name, quests }) => (
+            <option key={id} value={id}>
+              {name} ({quests})
+            </option>
+          ))}
+        </select>
         <div className="panel-head plan-tabs">
           <button className="tab" aria-pressed={tab === "quests"} onClick={() => onTab("quests")}>
             Quests <span className="count">{list.quests.length}</span>
@@ -190,20 +230,10 @@ function RaidPlan({ mode, state, map, questId, onRaid, tab, onTab }: RaidPlanPro
             </>
           ) : (
             <>
-              <p className="muted">
-                {list.quests.length + itemsHere.length > 0
-                  ? "Click a quest to see where to go, and where its items and keys can be."
-                  : `None of your active quests has anything to do on ${map.name}.`}
-              </p>
-              {list.quests.length > 0 && <GroupHead title={`To do on ${map.name}`} count={list.quests.length} />}
-              {list.quests.map((quest) =>
-                block(
-                  quest,
-                  quest.objectives.filter((o) => isOnMap(o, map.id)),
-                ),
-              )}
-              {itemsHere.length > 0 && <GroupHead title={`Items to look for on ${map.name}`} count={itemsHere.length} />}
-              {itemsHere.map((quest) => block(quest, quest.objectives.filter(isAnyMap)))}
+              {list.quests.length + itemsHere.length === 0 && <p className="muted">None of your active quests has anything to do on {map.name}.</p>}
+              {blocks("On the map", placed, here)}
+              {blocks(config ? `Anywhere on ${map.name}` : `To do on ${map.name}`, anywhere, here)}
+              {blocks(`Items to look for on ${map.name}`, itemsHere, (quest) => quest.objectives.filter(isAnyMap))}
               {otherMaps.length > 0 && (
                 <details className="more">
                   <summary>On other maps ({otherMaps.length})</summary>
@@ -233,7 +263,14 @@ function RaidPlan({ mode, state, map, questId, onRaid, tab, onTab }: RaidPlanPro
       </section>
 
       {config ? (
-        <MapPane config={config} markers={markers} selected={markers.some((marker) => marker.refs.includes(selected ?? "")) ? selected : null} />
+        <MapPane
+          config={config}
+          markers={markers}
+          numbers={numbers}
+          selected={markers.some((marker) => marker.refs.includes(selected ?? "")) ? selected : null}
+          selectedName={selectedName}
+          onSelect={selectQuest}
+        />
       ) : (
         <div className="panel map-pane no-map">
           {spots ? (
@@ -284,55 +321,56 @@ interface QuestBlockProps {
   needs: ChecklistEntry[];
   spots: MapSpots | null;
   markers: MapMarker[];
+  /** Its number on the map, if it has a place there. */
+  number: number | undefined;
+  open: boolean;
   selected: string | null;
+  onOpen(): void;
   onSelect(ref: string): void;
 }
 
-function QuestBlock({ mode, map, quest, objectives, needs, spots, markers, selected, onSelect }: QuestBlockProps) {
+function QuestBlock({ mode, map, quest, objectives, needs, spots, markers, number, open, selected, onOpen, onSelect }: QuestBlockProps) {
   const box = useRef<HTMLDivElement>(null);
-  const ref = questRef(quest.id);
-  const open = selected === ref;
-  const places = markers.filter((marker) => marker.refs.includes(ref)).length;
   useEffect(() => {
     if (open) box.current!.scrollIntoView({ block: "nearest" });
   }, [open]);
+  const left = objectives.filter((objective) => !objective.done).length;
+  const missing = needs.filter((entry) => !entry.have).length;
+  const summary = [quest.trader, left > 0 && `${left} to do`, missing > 0 && `${missing} ${missing === 1 ? "item" : "items"}`];
 
   return (
     <div ref={box} className={open ? "quest-block selected" : "quest-block"}>
-      <div className="quest-head">
-        {places > 0 ? (
-          <button className="link entry-name" aria-pressed={open} onClick={() => onSelect(ref)}>
-            {questName(quest)}
-          </button>
-        ) : (
-          <strong className="entry-name">{questName(quest)}</strong>
-        )}
-        <span className="muted">{quest.trader}</span>
-      </div>
-      <p className="muted">
-        {quest.name === null
-          ? "tarkov.dev has no details for this quest."
-          : places > 0
-            ? `${places} ${places === 1 ? "place" : "places"} on the map`
-            : `No known place on ${map.name}`}
-      </p>
-      <ObjectiveList mode={mode} questId={quest.id} objectives={objectives} mapName={map.name} />
-      {needs.length > 0 && (
-        <ul className="needs" aria-label="Needs">
-          {needs.map((entry) => (
-            <Entry
-              key={entry.id}
-              mode={mode}
-              map={map}
-              entry={entry}
-              spots={spots}
-              markers={markers}
-              selected={selected === entry.id}
-              onSelect={() => onSelect(entry.id)}
-              inQuest
-            />
-          ))}
-        </ul>
+      <button className="quest-head" aria-expanded={open} onClick={onOpen}>
+        {number === undefined ? <span className="chip none" /> : <Chip number={number} />}
+        <strong className="entry-name">{questName(quest)}</strong>
+        <span className="muted">{summary.filter(Boolean).join(" · ")}</span>
+      </button>
+      {open && (
+        <div className="quest-body">
+          {quest.name === null ? (
+            <p className="muted">tarkov.dev has no details for this quest.</p>
+          ) : (
+            number === undefined && <p className="muted">No known place on {map.name}</p>
+          )}
+          <ObjectiveList mode={mode} questId={quest.id} objectives={objectives} mapName={map.name} />
+          {needs.length > 0 && (
+            <ul className="needs" aria-label="Needs">
+              {needs.map((entry) => (
+                <Entry
+                  key={entry.id}
+                  mode={mode}
+                  map={map}
+                  entry={entry}
+                  spots={spots}
+                  markers={markers}
+                  selected={selected === entry.id}
+                  onSelect={() => onSelect(entry.id)}
+                  inQuest
+                />
+              ))}
+            </ul>
+          )}
+        </div>
       )}
     </div>
   );
@@ -431,8 +469,8 @@ function spawnNote(map: Named, entry: ChecklistEntry, spots: MapSpots): string {
 const uniqueMaps = (maps: Named[]) => [...new Map(maps.map((map) => [map.id, map])).values()];
 
 /** Maps where an active quest still has something to do, busiest first. */
-function mapsWithQuests(active: Quest[]): (Named & { quests: number })[] {
-  const maps = new Map<string, Named & { quests: number }>();
+function mapsWithQuests(active: Quest[]): MapChoice[] {
+  const maps = new Map<string, MapChoice>();
   for (const quest of active) {
     const open = quest.objectives.filter((objective) => !objective.done).flatMap((objective) => objective.maps);
     for (const map of new Map(open.map((entry) => [entry.id, entry])).values()) {
