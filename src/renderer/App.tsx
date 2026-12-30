@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { version } from "../../package.json";
 import { MODES, type AppState, type Mode, type Named, type UpdateState } from "../shared/types";
 import { AddQuest } from "./AddQuest";
+import { applyIcon } from "./app-icon";
 import { ChecklistView } from "./ChecklistView";
 import { MODE_NAMES } from "./format";
 import { QuestDetails } from "./QuestDetails";
@@ -36,6 +37,10 @@ export function App() {
   const [update, setUpdate] = useState<UpdateState>({ status: "none" });
 
   useEffect(() => applyTheme(theme), [theme]);
+  useEffect(() => {
+    const timer = setTimeout(() => void applyIcon(theme), 300); // The colour picker changes the theme many times a second.
+    return () => clearTimeout(timer);
+  }, [theme.icon, theme.accent, theme.background]);
   useEffect(() => {
     const stop = window.tracker.onState(setState);
     void window.tracker.getState().then(setState);

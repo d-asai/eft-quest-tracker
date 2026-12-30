@@ -1,4 +1,4 @@
-import { MODES, type ManualStatus, type Mode } from "../shared/types";
+import { ICON_SIZES, MODES, type ManualStatus, type Mode } from "../shared/types";
 
 // The window is our own page, but the main process still checks everything it sends.
 
@@ -37,6 +37,18 @@ export function asEntries(value: unknown): { id: string; count: number }[] {
     if (typeof id !== "string" || id.length > 10_000 || !/^\w+:[\w:,]+$/.test(id)) throw new Error("Invalid checklist entry");
     if (!Number.isInteger(count) || count < 1) throw new Error("Invalid count");
     return { id, count };
+  });
+}
+
+/** One PNG for each icon size, in that order. */
+export function asIconPictures(value: unknown): Uint8Array[] {
+  if (!Array.isArray(value) || value.length !== ICON_SIZES.length) throw new Error("Invalid icon");
+  return value.map((png, index) => {
+    if (!(png instanceof Uint8Array) || png.length < 33 || png.length > 500_000) throw new Error("Invalid icon");
+    const data = Buffer.from(png.buffer, png.byteOffset, png.length);
+    const isPng = data.readUInt32BE(0) === 0x89504e47 && data.readUInt32BE(4) === 0x0d0a1a0a;
+    if (!isPng || data.readUInt32BE(16) !== ICON_SIZES[index] || data.readUInt32BE(20) !== ICON_SIZES[index]) throw new Error("Invalid icon");
+    return data;
   });
 }
 

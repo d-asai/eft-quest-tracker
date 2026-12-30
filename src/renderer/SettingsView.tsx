@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { version } from "../../package.json";
 import { MODES, type AppState, type UpdateState } from "../shared/types";
+import { iconUrl } from "./app-icon";
 import { MODE_NAMES } from "./format";
-import { ACCENTS, BACKGROUNDS, DEFAULT_THEME, parseColour, type Theme } from "./theme";
+import { ACCENTS, BACKGROUNDS, DEFAULT_THEME, ICONS, parseColour, type Theme } from "./theme";
 
 interface Props {
   state: AppState;
@@ -115,6 +116,15 @@ export function SettingsView({ state, update, theme, onTheme }: Props) {
             </div>
             <p>Background</p>
             <Swatches colours={BACKGROUNDS} chosen={theme.background} onChoose={(background) => onTheme({ ...theme, background })} />
+            <p>App icon</p>
+            <div className="icons">
+              {ICONS.map(([name, icon]) => (
+                <button key={icon} aria-label={name} title={name} aria-pressed={icon === theme.icon} onClick={() => onTheme({ ...theme, icon })}>
+                  <img src={iconUrl(icon, theme)} alt="" />
+                </button>
+              ))}
+            </div>
+            <p className="muted">It takes your colours, on the taskbar and in the Start menu. Windows can need a moment to show it.</p>
             <hr />
             <label className="check">
               <input type="checkbox" checked={theme.rainbow} onChange={(event) => onTheme({ ...theme, rainbow: event.target.checked })} />
@@ -123,7 +133,7 @@ export function SettingsView({ state, update, theme, onTheme }: Props) {
             <div className="actions">
               <button
                 onClick={() => {
-                  onTheme(DEFAULT_THEME);
+                  onTheme({ ...DEFAULT_THEME, icon: theme.icon });
                   setHex(DEFAULT_THEME.accent.toUpperCase());
                 }}
               >

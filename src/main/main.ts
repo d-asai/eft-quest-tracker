@@ -3,10 +3,11 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { app, BrowserWindow, dialog, ipcMain, session, shell } from "electron";
 import electronUpdater from "electron-updater";
 import { CHANNELS, STATE_CHANNEL, UPDATE_CHANNEL } from "../shared/channels";
+import { removeOldIcons, savedIcon, saveIcon, setShortcutIcons, shortcutDirs } from "./app-icon";
 import { Store } from "./store";
 import { Tracker } from "./tracker";
 import { Updates } from "./updates";
-import { asEntries, asId, asManualStatus, asIds, asMode, asWipeDate, isAllowedLink } from "./validate";
+import { asEntries, asIconPictures, asId, asManualStatus, asIds, asMode, asWipeDate, isAllowedLink } from "./validate";
 
 const outDir = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const page = path.join(outDir, "renderer", "index.html");
@@ -22,6 +23,7 @@ function createWindow(): void {
     minHeight: 480,
     backgroundColor: "#0e0e10",
     autoHideMenuBar: true,
+    icon: savedIcon(app.getPath("userData")),
     // The page draws the title bar. Windows still draws the buttons, so snapping and maximising work as usual.
     titleBarStyle: "hidden",
     titleBarOverlay: { color: "#00000000", symbolColor: "#a0a0a6", height: 38 },
@@ -69,6 +71,12 @@ function start(): void {
   handle(CHANNELS.getUpdate, () => updates.state);
   handle(CHANNELS.checkForUpdate, checkForUpdate);
   handle(CHANNELS.installUpdate, () => updates.install());
+  handle(CHANNELS.setAppIcon, (pngs) => {
+    const icon = saveIcon(userData, asIconPictures(pngs));
+    window?.setIcon(icon);
+    if (app.isPackaged) setShortcutIcons(shortcutDirs(), icon);
+    removeOldIcons(icon);
+  });
   handle(CHANNELS.setWipeDate, (mode, date) => tracker.setWipeDate(asMode(mode), asWipeDate(date)));
   handle(CHANNELS.setQuestStatus, (mode, id, status) => tracker.setQuestStatus(asMode(mode), asId(id), asManualStatus(status)));
   handle(CHANNELS.setObjectiveDone, (mode, id, objective, done) => tracker.setObjectiveDone(asMode(mode), asId(id), asId(objective), done === true));

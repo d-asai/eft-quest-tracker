@@ -149,6 +149,9 @@ export interface MapSpots {
 }
 
 /** Everything the window can ask the main process to do. */
+/** In pixels. Windows picks the one that fits: title bar, taskbar, Start menu, large icons. */
+export const ICON_SIZES = [16, 20, 24, 32, 40, 48, 64, 256];
+
 export interface UpdateState {
   /** None: this copy cannot update itself, because it is run from the source code. */
   status: "none" | "checking" | "latest" | "downloading" | "ready" | "failed";
@@ -180,4 +183,6 @@ export interface TrackerApi {
   checkForUpdate(): Promise<void>;
   /** Closes the app, installs the downloaded update and starts the app again. */
   installUpdate(): Promise<void>;
+  /** One PNG for each of ICON_SIZES. */
+  setAppIcon(pngs: Uint8Array[]): Promise<void>;
 }

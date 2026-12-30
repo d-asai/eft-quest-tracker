@@ -10,7 +10,8 @@ test("reads hex colours and refuses anything else", () => {
 test("a damaged saved theme falls back to the default, part by part", () => {
   expect(parseTheme(null)).toEqual(DEFAULT_THEME);
   expect(parseTheme("{")).toEqual(DEFAULT_THEME);
-  expect(parseTheme('{"accent":"#5b8fd9","background":"#ffffff","rainbow":true}')).toEqual({ accent: "#5b8fd9", background: DEFAULT_THEME.background, rainbow: true });
+  expect(parseTheme('{"accent":"#5b8fd9","background":"#ffffff","rainbow":true,"icon":"skull"}')).toEqual({ accent: "#5b8fd9", background: DEFAULT_THEME.background, rainbow: true, icon: DEFAULT_THEME.icon });
+  expect(parseTheme('{"icon":"key"}')).toEqual({ ...DEFAULT_THEME, icon: "key" });
 });
 
 test("accent text stays readable on every background, even for black", () => {

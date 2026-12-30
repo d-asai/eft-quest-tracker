@@ -17,6 +17,7 @@ export const CHANNELS = {
   getUpdate: "tracker:get-update",
   checkForUpdate: "tracker:check-for-update",
   installUpdate: "tracker:install-update",
+  setAppIcon: "tracker:set-app-icon",
 } as const satisfies Record<Exclude<keyof TrackerApi, "onState" | "onUpdate">, string>;
 
 export const STATE_CHANNEL = "tracker:state";

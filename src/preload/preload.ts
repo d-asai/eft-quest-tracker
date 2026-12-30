@@ -26,6 +26,7 @@ const api: TrackerApi = {
   onUpdate: (listener) => listen(UPDATE_CHANNEL, listener),
   checkForUpdate: () => ipcRenderer.invoke(CHANNELS.checkForUpdate),
   installUpdate: () => ipcRenderer.invoke(CHANNELS.installUpdate),
+  setAppIcon: (pngs) => ipcRenderer.invoke(CHANNELS.setAppIcon, pngs),
 };
 
 contextBridge.exposeInMainWorld("tracker", api);
