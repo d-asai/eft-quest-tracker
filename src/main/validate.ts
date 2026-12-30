@@ -18,6 +18,11 @@ export function asIds(value: unknown): string[] {
   return value.map(asId);
 }
 
+export function asSearch(value: unknown): string {
+  if (typeof value !== "string" || !value.trim() || value.length > 200) throw new Error("Invalid search");
+  return value.trim();
+}
+
 export function asManualStatus(value: unknown): ManualStatus | null {
   if (value === null || value === "active" || value === "completed" || value === "removed") return value;
   throw new Error("Invalid quest status");

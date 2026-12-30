@@ -2,9 +2,10 @@ import { EventEmitter } from "node:events";
 import path from "node:path";
 import { findTask, QuestWatcher } from "../../quest-watcher.mjs";
 import { getWikiPage } from "../../tarkov-api.mjs";
-import { localTime } from "../shared/corrections";
-import { MODES, type AppState, type ManualStatus, type MapSpots, type Mode, type Named, type TaskOption } from "../shared/types";
+import { localTime, resolveQuest } from "../shared/corrections";
+import { MODES, type AppState, type ItemSearch, type ManualStatus, type MapSpots, type Mode, type Named, type TaskOption } from "../shared/types";
 import { findLogsDir, hasSessions } from "./find-logs";
+import { findUses, type IndexedItem } from "./item-uses";
 import type { LoadResult } from "./load-data";
 import createLoader from "./load-data?nodeWorker";
 import { findItemMaps, findMapByScene, findSpots, type MapData } from "./map-spots";
@@ -14,12 +15,20 @@ import type { Store } from "./store";
 const WARNING_MS = 5000;
 const savedTime = (time: number) => localTime(new Date(time)).slice(0, 16);
 
+const taskOption = (task: any): TaskOption => ({
+  id: task.id,
+  name: task.name,
+  trader: task.trader.name,
+  faction: ["USEC", "BEAR"].includes(task.factionName) ? task.factionName : "",
+});
+
 /** Holds the running watcher, the quest details and the saved corrections. Emits "state" when any of them change. */
 export class Tracker extends EventEmitter {
   #watcher: QuestWatcher | null = null;
   #logProblem = "";
   #warningTimer: NodeJS.Timeout | undefined;
   #tasks: Record<string, Map<string, any>> = {};
+  #items: Partial<Record<Mode, IndexedItem[]>> = {};
   #mapData: Partial<Record<Mode, MapData>> = {};
   #dataProblem = "";
   #searching = false;
@@ -130,6 +139,7 @@ export class Tracker extends EventEmitter {
           return;
         }
         this.#tasks[result.mode] = result.tasks;
+        this.#items[result.mode] = result.items;
         this.#mapData[result.mode] = result.mapData;
         savedAt = Math.min(savedAt, result.savedAt);
         this.#changed();
@@ -151,14 +161,36 @@ export class Tracker extends EventEmitter {
   }
 
   listTasks(mode: Mode): TaskOption[] {
-    return [...(this.#tasks[mode]?.values() ?? [])]
-      .map((task) => ({
-        id: task.id,
-        name: task.name,
-        trader: task.trader.name,
-        faction: ["USEC", "BEAR"].includes(task.factionName) ? task.factionName : "",
-      }))
-      .sort((a, b) => a.name.localeCompare(b.name));
+    return [...(this.#tasks[mode]?.values() ?? [])].map(taskOption).sort((a, b) => a.name.localeCompare(b.name));
+  }
+
+  searchItems(mode: Mode, search: string): ItemSearch {
+    const { quests, wipeDate } = this.store.data.modes[mode];
+    const log = new Map((this.#watcher?.all(mode) ?? []).map((change) => [change.taskId, change]));
+    const status = (id: string) => resolveQuest(log.get(id), quests[id], wipeDate)?.status ?? null;
+
+    const { uses, unused } = findUses(this.#items[mode] ?? [], search);
+    // Some seasonal quests are only listed under regular. See findTask.
+    for (const [id, found] of findUses(this.#items.regular ?? [], search).uses) {
+      if (!this.#tasks[mode]?.has(id) && status(id)) uses.set(id, found);
+    }
+    return {
+      quests: [...uses]
+        .map(([id, found]) => {
+          const task = findTask(this.#tasks, { mode, taskId: id });
+          const maps = new Map<string, Named>(task.objectives.flatMap((objective: any) => objective.maps).map((map: Named) => [map.id, map]));
+          return {
+            ...taskOption(task),
+            traderImage: task.trader.imageLink ?? "",
+            wikiLink: task.wikiLink ?? "",
+            maps: [...maps.values()],
+            status: status(id),
+            uses: found,
+          };
+        })
+        .sort((a, b) => a.name.localeCompare(b.name)),
+      unused,
+    };
   }
 
   getMapSpots(mode: Mode, mapId: string, itemIds: string[]): MapSpots | null {

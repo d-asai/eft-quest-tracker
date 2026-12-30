@@ -13,6 +13,7 @@ export const CHANNELS = {
   getItemMaps: "tracker:get-item-maps",
   getWikiPage: "tracker:get-wiki-page",
   listTasks: "tracker:list-tasks",
+  searchItems: "tracker:search-items",
   retryData: "tracker:retry-data",
   getUpdate: "tracker:get-update",
   checkForUpdate: "tracker:check-for-update",

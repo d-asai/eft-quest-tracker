@@ -1,4 +1,4 @@
-import type { Mode, Quest } from "../shared/types";
+import type { ItemUse, Mode, Quest } from "../shared/types";
 
 export const MODE_NAMES: Record<Mode, string> = { regular: "PvP", pve: "PvE", seasonal: "Seasonal" };
 
@@ -10,6 +10,25 @@ export function questName(quest: Quest): string {
 export function progress(quest: Quest): string {
   const required = quest.objectives.filter((objective) => !objective.optional);
   return required.length ? `${required.filter((objective) => objective.done).length}/${required.length}` : "";
+}
+
+const USES: Record<ItemUse["kind"], string> = {
+  key: "Key",
+  handIn: "Hand in",
+  find: "Find",
+  questItem: "Quest item",
+  place: "Place",
+  use: "Use",
+  build: "Build",
+  part: "Build with",
+  weapon: "Kill with",
+  wear: "Wear",
+};
+
+/** Such as "Hand in: 3× Salewa first aid kit, or 11 others, found in raid". */
+export function describeUse({ kind, item, count, others, foundInRaid, optional }: ItemUse): string {
+  const either = others === 0 ? "" : others === 1 ? "or 1 other" : `or ${others} others`;
+  return `${USES[kind]}: ${[`${count > 1 ? `${count.toLocaleString("en")}× ` : ""}${item}`, either, foundInRaid && "found in raid", optional && "optional"].filter(Boolean).join(", ")}`;
 }
 
 const MAX_COLUMNS = 3;

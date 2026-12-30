@@ -7,7 +7,7 @@ import { removeOldIcons, savedIcon, saveIcon, setShortcutIcons, shortcutDirs } f
 import { Store } from "./store";
 import { Tracker } from "./tracker";
 import { Updates } from "./updates";
-import { asEntries, asIconPictures, asId, asManualStatus, asIds, asMode, asWipeDate, isAllowedLink } from "./validate";
+import { asEntries, asIconPictures, asId, asManualStatus, asIds, asMode, asSearch, asWipeDate, isAllowedLink } from "./validate";
 
 const outDir = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const page = path.join(outDir, "renderer", "index.html");
@@ -64,6 +64,7 @@ function start(): void {
 
   handle(CHANNELS.getState, () => tracker.state());
   handle(CHANNELS.listTasks, (mode) => tracker.listTasks(asMode(mode)));
+  handle(CHANNELS.searchItems, (mode, search) => tracker.searchItems(asMode(mode), asSearch(search)));
   handle(CHANNELS.getMapSpots, (mode, mapId, itemIds) => tracker.getMapSpots(asMode(mode), asId(mapId), asIds(itemIds)));
   handle(CHANNELS.getItemMaps, (mode, itemIds) => tracker.getItemMaps(asMode(mode), asIds(itemIds)));
   handle(CHANNELS.getWikiPage, (mode, id) => tracker.getWikiPage(asMode(mode), asId(id)));

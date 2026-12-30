@@ -101,6 +101,34 @@ export interface TaskOption {
   faction: string;
 }
 
+/** What a quest wants an item for. */
+export interface ItemUse {
+  kind: "key" | "handIn" | "find" | "questItem" | "place" | "use" | "build" | "part" | "weapon" | "wear";
+  item: string;
+  count: number;
+  /** How many other items would do as well. */
+  others: number;
+  foundInRaid: boolean;
+  optional: boolean;
+  objectiveIds: string[];
+}
+
+/** A quest that uses an item the person searched for. */
+export interface ItemQuest extends TaskOption {
+  traderImage: string;
+  wikiLink: string;
+  maps: Named[];
+  /** Null when neither the log nor the person says anything about the quest. */
+  status: QuestStatus | null;
+  uses: ItemUse[];
+}
+
+export interface ItemSearch {
+  quests: ItemQuest[];
+  /** Items that match but that no quest uses. */
+  unused: string[];
+}
+
 /** An item as it looks in the stash. The size is in slots. */
 export interface ItemPicture {
   url: string;
@@ -177,6 +205,8 @@ export interface TrackerApi {
   /** The HTML of the quest's wiki page. Fails when it cannot be loaded. */
   getWikiPage(mode: Mode, questId: string): Promise<string>;
   listTasks(mode: Mode): Promise<TaskOption[]>;
+  /** Finds items by name or short name, and the quests that use them. */
+  searchItems(mode: Mode, search: string): Promise<ItemSearch>;
   retryData(): Promise<void>;
   getUpdate(): Promise<UpdateState>;
   onUpdate(listener: (state: UpdateState) => void): () => void;

@@ -105,6 +105,9 @@ footer { flex: none; display: flex; align-items: center; gap: 14px; height: 24px
 .quest[aria-current="true"] .quest-name { color: var(--bright); }
 .quest-progress { color: var(--count); font-variant-numeric: tabular-nums; }
 .quest > .muted { grid-column: 2 / -1; font-size: 12px; }
+.use { grid-column: 2 / -1; font-size: 12.5px; color: var(--accent-text); }
+.quest.other:hover { background: none; }
+.scroll > section > .group-head { margin: 0; padding: 5px 10px; }
 .face { width: 36px; height: 36px; object-fit: cover; background: var(--deep); border: 1px solid var(--line); }
 .quest .face { grid-row: 1 / span 2; align-self: start; }
 .quest:not([aria-current="true"]) img.face { filter: saturate(0.55) brightness(0.8); }

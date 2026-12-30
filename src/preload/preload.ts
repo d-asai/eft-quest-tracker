@@ -21,6 +21,7 @@ const api: TrackerApi = {
   getItemMaps: (mode, itemIds) => ipcRenderer.invoke(CHANNELS.getItemMaps, mode, itemIds),
   getWikiPage: (mode, questId) => ipcRenderer.invoke(CHANNELS.getWikiPage, mode, questId),
   listTasks: (mode) => ipcRenderer.invoke(CHANNELS.listTasks, mode),
+  searchItems: (mode, search) => ipcRenderer.invoke(CHANNELS.searchItems, mode, search),
   retryData: () => ipcRenderer.invoke(CHANNELS.retryData),
   getUpdate: () => ipcRenderer.invoke(CHANNELS.getUpdate),
   onUpdate: (listener) => listen(UPDATE_CHANNEL, listener),
