@@ -67,6 +67,7 @@ function start(): void {
   handle(CHANNELS.searchItems, (mode, search) => tracker.searchItems(asMode(mode), asSearch(search)));
   handle(CHANNELS.getMapSpots, (mode, mapId, itemIds) => tracker.getMapSpots(asMode(mode), asId(mapId), asIds(itemIds)));
   handle(CHANNELS.getItemMaps, (mode, itemIds) => tracker.getItemMaps(asMode(mode), asIds(itemIds)));
+  handle(CHANNELS.getItemInfo, (mode, itemIds) => tracker.getItemInfo(asMode(mode), asIds(itemIds)));
   handle(CHANNELS.getWikiPage, (mode, id) => tracker.getWikiPage(asMode(mode), asId(id)));
   handle(CHANNELS.retryData, () => tracker.loadTasks());
   handle(CHANNELS.getUpdate, () => updates.state);

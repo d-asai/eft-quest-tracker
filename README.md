@@ -16,7 +16,7 @@ Download the newest `EFT-Quest-Tracker-Setup` from [Releases](https://github.com
 
 **Follows your quests by itself.** It reads the game logs and keeps PvP, PvE and seasonal quests apart. The logs do not record objective progress, so you tick objectives off yourself.
 
-**Shows where to go.** Every quest has its own number and colour on the map. Click one to see only its places, with the ways out and the bosses still there.
+**Shows where to go.** Every quest has its own number and colour on the map. Click one to bring its places forward and dim the rest. Point at a pin to see which objective it belongs to, or at an objective to see its pin.
 
 ![One quest picked, with its objectives in the list and on the map](docs/images/one-quest.png)
 
@@ -28,7 +28,7 @@ Download the newest `EFT-Quest-Tracker-Setup` from [Releases](https://github.com
 
 ![The items to bring to Customs, laid out like the stash](docs/images/items.png)
 
-**Has the guide at hand.** Each quest shows its guide from the wiki, such as the parts for a Gunsmith build.
+**Has the guide at hand.** Each quest shows what it needs, its objectives, and its guide from the wiki, such as the parts for a Gunsmith build.
 
 ![A Gunsmith quest with its specifications and an example build](docs/images/quest.png)
 

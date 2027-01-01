@@ -19,6 +19,7 @@ const api: TrackerApi = {
   setPacked: (mode, entries, packed) => ipcRenderer.invoke(CHANNELS.setPacked, mode, entries, packed),
   getMapSpots: (mode, mapId, itemIds) => ipcRenderer.invoke(CHANNELS.getMapSpots, mode, mapId, itemIds),
   getItemMaps: (mode, itemIds) => ipcRenderer.invoke(CHANNELS.getItemMaps, mode, itemIds),
+  getItemInfo: (mode, itemIds) => ipcRenderer.invoke(CHANNELS.getItemInfo, mode, itemIds),
   getWikiPage: (mode, questId) => ipcRenderer.invoke(CHANNELS.getWikiPage, mode, questId),
   listTasks: (mode) => ipcRenderer.invoke(CHANNELS.listTasks, mode),
   searchItems: (mode, search) => ipcRenderer.invoke(CHANNELS.searchItems, mode, search),

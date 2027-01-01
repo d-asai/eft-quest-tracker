@@ -10,11 +10,12 @@ export interface MapMarker {
   outline: Position[];
   title: string;
   details: string[];
-  /** Checklist entry IDs, questRef() of the quests it belongs to, or extractRef() or bossRef(). Selecting one of these highlights the marker. */
+  /** Checklist entry IDs, questRef() and objectiveRef() of what it belongs to, or extractRef() or bossRef(). Selecting one of these highlights the marker. */
   refs: string[];
 }
 
 export const questRef = (questId: string) => `task:${questId}`;
+export const objectiveRef = (objectiveId: string) => `objective:${objectiveId}`;
 
 export const extractRef = (index: number) => `extract:${index}`;
 export const bossRef = (bossId: string) => `boss:${bossId}`;
@@ -43,7 +44,7 @@ export function buildMarkers(list: Checklist, spots: MapSpots | null, mapId: str
   for (const quest of list.quests) {
     for (const objective of quest.objectives.filter((o) => !o.done && isOnMap(o, mapId))) {
       const users = entries.filter((entry) => entry.kind !== "key" && entry.objectiveIds.includes(objective.id));
-      const refs = [questRef(quest.id), ...users.map((entry) => entry.id)];
+      const refs = [questRef(quest.id), objectiveRef(objective.id), ...users.map((entry) => entry.id)];
       for (const zone of objective.zones.filter((z) => z.mapId === mapId)) {
         place("objective", zone.position, quest.name ?? quest.id, [objective.description], refs, zone.outline);
       }
@@ -54,7 +55,7 @@ export function buildMarkers(list: Checklist, spots: MapSpots | null, mapId: str
   }
 
   if (spots?.mapId !== mapId) return [...markers.values()];
-  const refsOf = (entry: ChecklistEntry) => [entry.id, ...entry.quests.map((quest) => questRef(quest.id))];
+  const refsOf = (entry: ChecklistEntry) => [entry.id, ...entry.quests.map((quest) => questRef(quest.id)), ...entry.objectiveIds.map(objectiveRef)];
   const forQuests = (entry: ChecklistEntry) => `For ${entry.quests.map((quest) => quest.name).join(", ")}`;
 
   for (const entry of list.bring.filter(({ kind }) => kind === "key")) {

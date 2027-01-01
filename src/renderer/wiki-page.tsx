@@ -11,6 +11,8 @@ export interface Section {
 
 const WIKI = "https://escapefromtarkov.fandom.com";
 const PICTURES = "https://static.wikia.nocookie.net/";
+/** Smaller pictures are icons. */
+const MIN_ENLARGED = 200;
 /** Already on the quest page, or no help with the quest. */
 const LEFT_OUT = ["Dialogue", "Failure Dialogue", "Objectives", "Trivia", "See also"];
 const KEPT = new Set("p ul ol li b strong i em h3 h4 h5 table thead tbody tr th td br hr code blockquote dl dt dd sup sub".split(" "));
@@ -41,6 +43,7 @@ function convert(node: Node, key: number): ReactNode {
 
   const name = element.localName;
   if (name === "img") return picture(element, key);
+  if (name === "table" && isItemTable(element as HTMLTableElement)) return itemRows(element as HTMLTableElement, key);
   const children = [...element.childNodes].map(convert);
   if (name === "a") {
     const href = element.getAttribute("href") ?? "";
@@ -65,6 +68,63 @@ function convert(node: Node, key: number): ReactNode {
   return name === "div" ? <div key={key}>{children}</div> : <span key={key}>{children}</span>;
 }
 
+const textOf = (element: Element | undefined) => element?.textContent?.trim() ?? "";
+const headerOf = (table: HTMLTableElement) => [...table.rows].find((row) => textOf(row.cells[0]) === "Icon");
+
+/** Tables with a picture, a name and some facts for each item. Anything less regular stays a table. */
+function isItemTable(table: HTMLTableElement): boolean {
+  const header = headerOf(table);
+  if (!header || header.cells.length < 3) return false;
+  return [...table.rows].slice(header.rowIndex + 1).every((row) => row.cells.length === header.cells.length && !row.querySelector("[rowspan], [colspan], table"));
+}
+
+/** One row for each item, instead of a wide table. */
+function itemRows(table: HTMLTableElement, key: number): ReactNode {
+  const header = headerOf(table)!;
+  const titles = [...header.cells].map(textOf);
+  const title = [...table.rows].slice(0, header.rowIndex).map((row) => textOf(row.cells[0])).join(" ");
+  return (
+    <div key={key}>
+      {title && <h4>{title}</h4>}
+      <ul className="item-rows">
+        {[...table.rows].slice(header.rowIndex + 1).map((row, index) => {
+          const cell = (wanted: RegExp) => row.cells[titles.findIndex((name) => wanted.test(name))];
+          const amount = textOf(cell(/^Amount$/i));
+          const facts = [textOf(cell(/^Requirement$/i)), /^yes/i.test(textOf(cell(/^Find in raid$/i))) && "found in raid", sellers(cell(/^Sold by$/i), cell(/^Loyalty level$/i))];
+          const others = [...row.cells].filter((_, at) => at > 1 && !/^(Amount|Requirement|Find in raid|Sold by|Loyalty level)$/i.test(titles[at]!) && textOf(row.cells[at]));
+          return (
+            <li key={index}>
+              <span className="item-picture">{[...row.cells[0]!.childNodes].map(convert)}</span>
+              <div>
+                <p>
+                  {Number(amount) !== 1 && /^\d/.test(amount) && <span className="amount">{amount}× </span>}
+                  {[...row.cells[1]!.childNodes].map(convert)}
+                </p>
+                <p className="muted">{facts.filter(Boolean).join(" · ")}</p>
+                {others.map((other) => (
+                  <div key={other.cellIndex} className="muted">
+                    {[...other.childNodes].map(convert)}
+                  </div>
+                ))}
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
+
+/** The wiki lists traders and their levels in two cells, with lines between them. */
+function sellers(traders: Element | undefined, levels: Element | undefined): string {
+  const parts = (cell: Element | undefined) => (cell?.innerHTML ?? "").split(/<hr[^>]*>/).map((html) => textOf(new DOMParser().parseFromString(html, "text/html").body));
+  const level = parts(levels);
+  return parts(traders)
+    .map((trader, index) => [trader, level[index]].filter(Boolean).join(" "))
+    .filter(Boolean)
+    .join(", ");
+}
+
 /** The wiki's tabs, one below the other. */
 function tabs(element: Element): ReactNode[] {
   const titles = [...element.querySelectorAll(".wds-tabs__tab-label")].map((label) => label.textContent!.trim());
@@ -81,14 +141,18 @@ function tabs(element: Element): ReactNode[] {
 function picture(element: Element, key: number): ReactNode {
   const source = element.getAttribute("data-src") ?? element.getAttribute("src") ?? "";
   if (!source.startsWith(PICTURES)) return null;
-  const full = element.closest("a")?.getAttribute("href") ?? "";
+  const link = element.closest("a")?.getAttribute("href") ?? "";
+  const width = Number(element.getAttribute("width")) || undefined;
+  // Pictures in the guide that link nowhere can still be enlarged. Icons link to the page of the item.
+  const full = link.startsWith(PICTURES) ? link : !link && (width ?? 0) >= MIN_ENLARGED ? source : "";
   return (
     <Picture
       key={key}
       source={source}
-      full={full.startsWith(PICTURES) ? full : ""}
-      width={Number(element.getAttribute("width")) || undefined}
+      full={full}
+      width={width}
       height={Number(element.getAttribute("height")) || undefined}
+      caption={textOf(element.closest(".gallerybox")?.querySelector(".gallerytext") ?? undefined) || (link.startsWith("/wiki/") ? "" : (element.closest("a")?.title ?? ""))}
     />
   );
 }

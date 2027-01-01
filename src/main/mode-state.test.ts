@@ -43,3 +43,30 @@ test("quests completed in the log are not listed as corrections", () => {
   );
   expect(state).toEqual({ active: [], corrected: [], packed: {}, wipeDate: "" });
 });
+
+test("says what it took to get a quest, and leaves out quests tarkov.dev does not name", () => {
+  const details: Record<string, any> = {
+    a: {
+      name: "A",
+      trader: { name: "Prapor" },
+      objectives: [],
+      minPlayerLevel: 5,
+      traderRequirements: [
+        { trader: { name: "Prapor" }, requirementType: "level", compareMethod: ">=", value: 2 },
+        { trader: { name: "Fence" }, requirementType: "reputation", compareMethod: "<=", value: -1 },
+      ],
+      taskRequirements: [
+        { task: "b", status: ["active", "complete"] },
+        { task: "gone", status: ["complete"] },
+      ],
+    },
+    b: { name: "B" },
+  };
+  const saved = { wipeDate: "", quests: { a: { status: "active" as const, time: "2027-01-01" } }, objectives: {}, packed: {} };
+  expect(buildModeState([], saved, (id) => details[id]).active[0]!.requirements).toEqual([
+    "Player level 5",
+    "Prapor loyalty level 2",
+    "Fence reputation -1 or less",
+    "B accepted or completed",
+  ]);
+});

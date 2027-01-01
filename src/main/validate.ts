@@ -63,7 +63,7 @@ const LINKS = [
   "https://github.com/the-hideout/tarkov-dev-svg-maps",
   "https://creativecommons.org/licenses/by-nc-sa/4.0/",
   "https://www.fandom.com/licensing",
-  "https://github.com/d-asai/eft-quest-tracker/releases/",
+  "https://github.com/d-asai/eft-quest-tracker/",
 ];
 
 /** The only pages the app opens, always in the normal browser. */

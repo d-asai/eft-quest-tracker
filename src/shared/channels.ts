@@ -11,6 +11,7 @@ export const CHANNELS = {
   setPacked: "tracker:set-packed",
   getMapSpots: "tracker:get-map-spots",
   getItemMaps: "tracker:get-item-maps",
+  getItemInfo: "tracker:get-item-info",
   getWikiPage: "tracker:get-wiki-page",
   listTasks: "tracker:list-tasks",
   searchItems: "tracker:search-items",

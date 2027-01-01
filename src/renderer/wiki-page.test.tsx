@@ -35,3 +35,23 @@ test("lets nothing active or foreign through", () => {
   expect(html).not.toMatch(/bad|example|script|iframe|style|href|<img|<svg|<form|<input/);
   expect(html).toContain("<p>Text</p>");
 });
+
+test("shows item tables as rows, and leaves irregular ones as they are", () => {
+  const table = (head: string[], ...rows: string[]) =>
+    `<table><tbody><tr><th colspan="6">Related Quest Items</th></tr><tr>${head.map((name) => `<th>${name}\n</th>`).join("")}</tr>${rows.join("")}</tbody></table>`;
+  const icon = `<td><a href="/wiki/Salewa"><img src="${PICTURE}" width="64"></a></td>`;
+  const [[, needed]] = read(
+    `<h2>Guide</h2>${table(["Icon", "Item name", "Amount", "Requirement", "Find in raid", "Notes"], `<tr>${icon}<td><a href="/wiki/Salewa">Salewa</a></td><td>3</td><td>Handover item</td><th>Yes</th><td>Any condition</td></tr>`)}`,
+  ) as [[string, string]];
+  expect(needed).not.toContain("<table");
+  expect(needed).toContain("<h4>Related Quest Items</h4>");
+  expect(needed.replace(/<[^>]+>/g, "|").replace(/\|+/g, "|")).toBe("|Related Quest Items|3× |Salewa|Handover item · found in raid|Any condition|");
+
+  const [[, sold]] = read(
+    `<h2>Build</h2>${table(["Icon", "Attachment", "Sold By", "Loyalty Level"], `<tr>${icon}<td>Grip</td><td>Mechanic<hr>Jaeger</td><td>LL1 (Barter)<hr>LL2</td></tr>`)}`,
+  ) as [[string, string]];
+  expect(sold).toContain("Mechanic LL1 (Barter), Jaeger LL2");
+
+  const [[, irregular]] = read(`<h2>Build</h2>${table(["Icon", "Attachment", "Sold By"], `<tr>${icon}<td colspan="2">Grip</td></tr>`)}`) as [[string, string]];
+  expect(irregular).toContain("<table");
+});

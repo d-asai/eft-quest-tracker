@@ -3,6 +3,9 @@ export interface Theme {
   background: string;
   rainbow: boolean;
   icon: string;
+  /** How large text is, where 1 is standard. */
+  textSize: number;
+  rows: "compact" | "standard";
 }
 
 export const ACCENTS: [name: string, colour: string][] = [
@@ -32,7 +35,13 @@ export const ICONS: [name: string, icon: string][] = [
   ["Dog tag", "dogTag"],
   ["Bracket tick", "bracketTick"],
 ];
-export const DEFAULT_THEME: Theme = { accent: "#9b80cb", background: "#0e0e10", rainbow: false, icon: "marker" };
+export const TEXT_SIZES: [name: string, size: number][] = [
+  ["Small", 0.92],
+  ["Standard", 1],
+  ["Large", 1.12],
+  ["Largest", 1.25],
+];
+export const DEFAULT_THEME: Theme = { accent: "#9b80cb", background: "#0e0e10", rainbow: false, icon: "marker", textSize: 1, rows: "standard" };
 
 const STORAGE_KEY = "theme";
 
@@ -56,6 +65,8 @@ export function parseTheme(saved: string | null): Theme {
     background: background ?? DEFAULT_THEME.background,
     rainbow: theme?.rainbow === true,
     icon: ICONS.find(([, icon]) => icon === theme?.icon)?.[1] ?? DEFAULT_THEME.icon,
+    textSize: TEXT_SIZES.find(([, size]) => size === theme?.textSize)?.[1] ?? DEFAULT_THEME.textSize,
+    rows: theme?.rows === "compact" ? "compact" : "standard",
   };
 }
 
@@ -67,7 +78,9 @@ export function applyTheme(theme: Theme): void {
   style.setProperty("--accent", theme.accent);
   style.setProperty("--accent-text", readableOn(theme.background, theme.accent));
   style.setProperty("--ground", theme.background);
+  style.setProperty("--px", `${theme.textSize}px`);
   dataset.rainbow = String(theme.rainbow);
+  dataset.rows = theme.rows;
 }
 
 /** The accent, lightened just enough to be read as text on the background. */

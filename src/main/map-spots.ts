@@ -1,5 +1,5 @@
 import { hasLooseLoot } from "../../tarkov-api.mjs";
-import type { Boss, Extract, ItemPicture, MapSpots, Named, Position } from "../shared/types";
+import type { Boss, Extract, ItemInfo, ItemPicture, MapSpots, Named, Position } from "../shared/types";
 
 /** Parts of tarkov.dev's "maps", "maps_en", "items" and "tasks" data. */
 export interface MapData {
@@ -109,7 +109,7 @@ export function findItemMaps(data: MapData, itemIds: string[]): Named[] | null {
 
 /** Everything to show on one map, with the doors and loose spawns of the given items. Only what tarkov.dev lists: nothing is guessed. */
 export function findSpots(data: MapData, mapId: string, itemIds: string[]): MapSpots | null {
-  const { maps, wikiLinks, pictures, goons, spawnsKnown } = data;
+  const { maps, goons, spawnsKnown } = data;
   const map = maps[mapId];
   if (!map) return null;
   const wanted = new Set(itemIds);
@@ -132,13 +132,17 @@ export function findSpots(data: MapData, mapId: string, itemIds: string[]): MapS
     ),
     spawnsKnown,
     elsewhere,
-    wikiLinks: pick(wikiLinks, itemIds),
-    pictures: pick(pictures, itemIds),
+    ...findItemInfo(data, itemIds),
     extracts: map.extracts,
     bosses: map.bosses,
     goons,
   };
 }
+
+export const findItemInfo = ({ pictures, wikiLinks }: MapData, itemIds: string[]): ItemInfo => ({
+  pictures: pick(pictures, itemIds),
+  wikiLinks: pick(wikiLinks, itemIds),
+});
 
 const pick = <T>(source: Record<string, T>, ids: string[]): Record<string, T> =>
   Object.fromEntries(ids.flatMap((id) => (source[id] ? [[id, source[id]]] : [])));

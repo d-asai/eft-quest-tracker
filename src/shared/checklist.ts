@@ -38,7 +38,9 @@ const RAID_TYPES = ["shoot", "extract", "visit", "experience"];
 export const isOnMap = (objective: Objective, mapId: string) => objective.maps.some((map) => map.id === mapId);
 export const isAnyMap = (objective: Objective) => objective.maps.length === 0 && RAID_TYPES.includes(objective.type);
 
-export function buildChecklist(active: Quest[], mapId: string, packed: Record<string, Packed>, wipeDate = ""): Checklist {
+/** What the quests need on one map, or on all maps together when the map is null. */
+export function buildChecklist(active: Quest[], mapId: string | null, packed: Record<string, Packed>, wipeDate = ""): Checklist {
+  const isHere = (objective: Objective) => mapId === null || isOnMap(objective, mapId);
   const bring = new Entries();
   const findHere = new Entries();
   const handIn = new Entries();
@@ -47,9 +49,9 @@ export function buildChecklist(active: Quest[], mapId: string, packed: Record<st
   for (const quest of active) {
     const open = quest.objectives.filter((objective) => !objective.done);
 
-    for (const objective of open.filter((o) => isOnMap(o, mapId))) {
+    for (const objective of open.filter(isHere)) {
       for (const group of objective.requiredKeys) keys = addKey(keys, group, quest, objective);
-      const add = (kind: EntryKind, items: Named[]) => bring.add(`${mapId}:${kind}`, kind, items, objective.count, quest, objective);
+      const add = (kind: EntryKind, items: Named[]) => bring.add(`${mapId ?? objective.maps[0]?.id ?? ""}:${kind}`, kind, items, objective.count, quest, objective);
       if (objective.markerItem) add("marker", [objective.markerItem]);
       if (objective.type === "plantItem") add("plant", objective.items);
       if (objective.type === "useItem") add("use", objective.items);
@@ -89,7 +91,7 @@ export function buildChecklist(active: Quest[], mapId: string, packed: Record<st
     bring: finish([...keys, ...bring.list()]),
     findHere: finish(findHere.list()),
     handIn: finish(handIn.list()),
-    quests: active.filter((quest) => quest.objectives.some((o) => !o.done && isOnMap(o, mapId))),
+    quests: active.filter((quest) => quest.objectives.some((o) => !o.done && isHere(o))),
     anyMap: active.filter((quest) => quest.objectives.some((o) => !o.done && isAnyMap(o))),
   };
 }

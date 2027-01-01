@@ -32,6 +32,7 @@ const quest = (name: string, ...objectives: Objective[]): Quest => ({
   image: "",
   wikiLink: "",
   maps: [],
+  requirements: [],
   objectives,
   status: "active",
   manual: false,
@@ -136,4 +137,11 @@ test("ticks expire when more is needed, a newer quest asks, or after a wipe, but
   expect(have(quests, 1, "2026-12-10 11:00")).toEqual([true, false]);
   expect(have(quests, 2, "2026-12-10 09:00")).toEqual([true, false]);
   expect(have(quests, 2, "2026-12-10 11:00", "2026-12-11")).toEqual([false, false]);
+});
+
+test("without a map, lists what a quest needs on all of them, with the same IDs as on each map", () => {
+  const quests = [quest("A", visit([["Key 1"]]), mark(), mark({ maps: [WOODS] }), mark({ maps: [] }))];
+  const all = buildChecklist(quests, null, {}).bring.map(({ id, count }) => [id, count]);
+  const on = (map: Named) => buildChecklist(quests, map.id, {}).bring.map(({ id, count }) => [id, count]);
+  expect(all).toEqual([...on(CUSTOMS), ...on(WOODS), [":marker:marker", 1]]);
 });

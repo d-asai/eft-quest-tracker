@@ -1,22 +1,27 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Raid } from "./App";
 import mapConfigs from "../data/maps.json";
 import { buildChecklist, isAnyMap, isOnMap, type ChecklistEntry, type EntryKind } from "../shared/checklist";
 import type { MapConfig } from "../shared/map-geometry";
-import { bossRef, buildMarkers, extractRef, lootEntries, questRef, type MapMarker } from "../shared/markers";
+import { bossRef, buildMarkers, extractRef, lootEntries, objectiveRef, questRef, type MapMarker } from "../shared/markers";
 import type { MapSpots, Mode, ModeState, Named, Objective, Quest } from "../shared/types";
 import { Chip } from "./Chip";
+import { EmptyState } from "./EmptyState";
+import { Entry, PURPOSE, setHave } from "./Entry";
 import { questName } from "./format";
 import { ItemSlot } from "./ItemSlot";
 import { MapInfo } from "./MapInfo";
 import { MapPane } from "./MapPane";
 import { ObjectiveList } from "./ObjectiveList";
+import { useSaved } from "./saved";
 
 interface Props {
   mode: Mode;
   state: ModeState;
   raid: Raid;
   onRaid(raid: Raid): void;
+  /** Shown instead of the map when this mode has no active quests. */
+  noQuests: ReactNode;
 }
 
 type MapChoice = Named & { quests: number };
@@ -28,10 +33,10 @@ const BRING_GROUPS: [EntryKind, string][] = [
   ["plant", "Items to plant"],
   ["use", "Items to use"],
 ];
-/** Up to this many alternatives are all shown. Longer lists show the first and fold the rest. */
-const MAX_SHOWN = 2;
+/** Nothing is under the mouse. Always the same list, so that setting it again changes nothing. */
+const NO_REFS: readonly string[] = [];
 
-export function ChecklistView({ mode, state, raid, onRaid }: Props) {
+export function ChecklistView({ mode, state, raid, onRaid, noQuests }: Props) {
   const [tab, setTab] = useState<Tab>("quests");
   const maps = mapsWithQuests(state.active);
   // A quest can also lead to a map that only has items for it.
@@ -41,9 +46,13 @@ export function ChecklistView({ mode, state, raid, onRaid }: Props) {
   return (
     <main className="checklist">
       {map ? (
-        <RaidPlan key={`${map.id}/${raid.questId}`} mode={mode} state={state} maps={maps} map={map} questId={raid.questId} onRaid={onRaid} tab={tab} onTab={setTab} />
+        <RaidPlan key={`${map.id}/${raid.questId}`} mode={mode} state={state} maps={maps} map={map} questId={raid.questId} onRaid={onRaid} tab={tab} onTab={setTab} noQuests={noQuests} />
+      ) : state.active.length === 0 ? (
+        noQuests
       ) : (
-        <p className="empty muted">None of your active quests has anything left to do on a map.</p>
+        <EmptyState icon="map" title="Nothing left to do on a map">
+          <p className="muted">None of your active quests needs a raid. The map opens by itself when the game loads one.</p>
+        </EmptyState>
       )}
     </main>
   );
@@ -59,12 +68,16 @@ interface RaidPlanProps {
   onRaid(raid: Raid): void;
   tab: Tab;
   onTab(tab: Tab): void;
+  noQuests: ReactNode;
 }
 
-function RaidPlan({ mode, state, maps, map, questId, onRaid, tab, onTab }: RaidPlanProps) {
+function RaidPlan({ mode, state, maps, map, questId, onRaid, tab, onTab, noQuests }: RaidPlanProps) {
   const [selected, setSelected] = useState<string | null>(questId && questRef(questId));
   /** The quest whose objectives are shown. It stays open while one of its items is selected. */
   const [openId, setOpenId] = useState(questId);
+  /** What is under the mouse, in the list or on the map. Everything that belongs to it lights up. */
+  const [hovered, setHovered] = useState(NO_REFS);
+  const [sidebar, setSidebar] = useSaved("raid-sidebar", (saved) => saved !== false);
   const list = useMemo(() => buildChecklist(state.active, map.id, state.packed, state.wipeDate), [state, map.id]);
 
   const itemIds = [...new Set([...list.bring, ...list.findHere, ...list.handIn].flatMap((entry) => entry.items.map((item) => item.id)))].sort().join();
@@ -128,7 +141,7 @@ function RaidPlan({ mode, state, maps, map, questId, onRaid, tab, onTab }: RaidP
           .filter((entry) => entry.id === selected)
           .map((entry) => (
             <ul key={entry.id} className="picked">
-              <Entry mode={mode} map={map} entry={entry} spots={spots} markers={markers} />
+              <MapEntry mode={mode} map={map} entry={entry} spots={spots} markers={markers} />
             </ul>
           ))}
       </>
@@ -148,6 +161,8 @@ function RaidPlan({ mode, state, maps, map, questId, onRaid, tab, onTab }: RaidP
         number={numbers.get(questRef(quest.id))}
         open={quest.id === openId}
         selected={selected}
+        hovered={hovered}
+        onHover={(ref) => setHovered(ref === null ? NO_REFS : [ref])}
         onOpen={() => selectQuest(quest.id === openId ? null : questRef(quest.id))}
         onSelect={select}
       />
@@ -163,7 +178,7 @@ function RaidPlan({ mode, state, maps, map, questId, onRaid, tab, onTab }: RaidP
   const here = (quest: Quest) => quest.objectives.filter((objective) => isOnMap(objective, map.id));
 
   return (
-    <div className="raid-plan">
+    <div className={sidebar || !config ? "raid-plan" : "raid-plan map-only"}>
       <section className="panel" aria-label="Checklist">
         <select
           className="map-picker"
@@ -228,6 +243,8 @@ function RaidPlan({ mode, state, maps, map, questId, onRaid, tab, onTab }: RaidP
               {group("To hand in, from any map", list.handIn)}
               {list.findHere.length + list.handIn.length === 0 && <p>Nothing to find or hand in.</p>}
             </>
+          ) : state.active.length === 0 ? (
+            noQuests
           ) : (
             <>
               {list.quests.length + itemsHere.length === 0 && <p className="muted">None of your active quests has anything to do on {map.name}.</p>}
@@ -270,6 +287,10 @@ function RaidPlan({ mode, state, maps, map, questId, onRaid, tab, onTab }: RaidP
           selected={markers.some((marker) => marker.refs.includes(selected ?? "")) ? selected : null}
           selectedName={selectedName}
           onSelect={selectQuest}
+          hovered={hovered}
+          onHover={setHovered}
+          sidebar={sidebar}
+          onSidebar={setSidebar}
         />
       ) : (
         <div className="panel map-pane no-map">
@@ -325,11 +346,14 @@ interface QuestBlockProps {
   number: number | undefined;
   open: boolean;
   selected: string | null;
+  hovered: readonly string[];
+  /** Gets questRef(), objectiveRef() or a checklist entry ID, and null when the mouse leaves. */
+  onHover(ref: string | null): void;
   onOpen(): void;
   onSelect(ref: string): void;
 }
 
-function QuestBlock({ mode, map, quest, objectives, needs, spots, markers, number, open, selected, onOpen, onSelect }: QuestBlockProps) {
+function QuestBlock({ mode, map, quest, objectives, needs, spots, markers, number, open, selected, hovered, onHover, onOpen, onSelect }: QuestBlockProps) {
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (open) box.current!.scrollIntoView({ block: "nearest" });
@@ -338,8 +362,11 @@ function QuestBlock({ mode, map, quest, objectives, needs, spots, markers, numbe
   const missing = needs.filter((entry) => !entry.have).length;
   const summary = [quest.trader, left > 0 && `${left} to do`, missing > 0 && `${missing} ${missing === 1 ? "item" : "items"}`];
 
+  const ref = questRef(quest.id);
+  const looks = ["quest-block", open && "selected", hovered.includes(ref) && "lit"];
+
   return (
-    <div ref={box} className={open ? "quest-block selected" : "quest-block"}>
+    <div ref={box} className={looks.filter(Boolean).join(" ")} onMouseEnter={() => onHover(ref)} onMouseLeave={() => onHover(null)}>
       <button className="quest-head" aria-expanded={open} onClick={onOpen}>
         {number === undefined ? <span className="chip none" /> : <Chip number={number} />}
         <strong className="entry-name">{questName(quest)}</strong>
@@ -352,11 +379,18 @@ function QuestBlock({ mode, map, quest, objectives, needs, spots, markers, numbe
           ) : (
             number === undefined && <p className="muted">No known place on {map.name}</p>
           )}
-          <ObjectiveList mode={mode} questId={quest.id} objectives={objectives} mapName={map.name} />
+          <ObjectiveList
+            mode={mode}
+            questId={quest.id}
+            objectives={objectives}
+            mapName={map.name}
+            isLit={(id) => hovered.includes(objectiveRef(id))}
+            onHover={(id) => onHover(id === null ? ref : objectiveRef(id))}
+          />
           {needs.length > 0 && (
             <ul className="needs" aria-label="Needs">
               {needs.map((entry) => (
-                <Entry
+                <MapEntry
                   key={entry.id}
                   mode={mode}
                   map={map}
@@ -364,7 +398,9 @@ function QuestBlock({ mode, map, quest, objectives, needs, spots, markers, numbe
                   spots={spots}
                   markers={markers}
                   selected={selected === entry.id}
+                  lit={hovered.includes(entry.id)}
                   onSelect={() => onSelect(entry.id)}
+                  onHover={(over) => onHover(over ? entry.id : ref)}
                   inQuest
                 />
               ))}
@@ -376,45 +412,24 @@ function QuestBlock({ mode, map, quest, objectives, needs, spots, markers, numbe
   );
 }
 
-interface EntryProps {
+interface MapEntryProps {
   mode: Mode;
   map: Named;
   entry: ChecklistEntry;
   spots: MapSpots | null;
   markers: MapMarker[];
   selected?: boolean;
+  lit?: boolean;
   /** Set where clicking the name shows the entry on the map. */
   onSelect?(): void;
   /** Set where the entry is listed under its quest: says what it is for instead of naming the quest. */
   inQuest?: boolean;
+  onHover?(over: boolean): void;
 }
 
-const PURPOSE: Record<EntryKind, string> = { key: "key", marker: "bring", plant: "bring", use: "bring", questItem: "quest item", handIn: "hand in" };
-
-function Entry({ mode, map, entry, spots, markers, selected = false, onSelect, inQuest }: EntryProps) {
+/** An entry with what there is to say about it on this map. */
+function MapEntry({ mode, map, entry, spots, markers, onSelect, inQuest, ...rest }: MapEntryProps) {
   const onMap = markers.some((marker) => marker.refs.includes(entry.id));
-  const [first, ...others] = entry.items;
-  const folded = entry.items.length > MAX_SHOWN;
-  const wiki = (item: Named) =>
-    spots?.wikiLinks[item.id] && (
-      <a className="wiki" href={spots.wikiLinks[item.id]} target="_blank" rel="noreferrer" aria-label={`Wiki page for ${item.name}`}>
-        Wiki
-      </a>
-    );
-  const name = (
-    <>
-      <span>
-        {entry.count > 1 && <span className="amount">{entry.count.toLocaleString("en")}× </span>}
-        {first?.name}
-      </span>
-      {!folded &&
-        others.map((item) => (
-          <span key={item.id}>
-            <span className="or">or</span> {item.name}
-          </span>
-        ))}
-    </>
-  );
   const about = [
     inQuest ? PURPOSE[entry.kind] : entry.quests.map((quest) => quest.name).join(", "),
     entry.foundInRaid && "found in raid",
@@ -422,40 +437,8 @@ function Entry({ mode, map, entry, spots, markers, selected = false, onSelect, i
     spots && entry.kind !== "questItem" && spawnNote(map, entry, spots),
     entry.kind === "questItem" && !inQuest && !entry.have && !onMap && `not on the ${map.name} map`,
   ];
-
-  return (
-    <li className={`entry${entry.have ? " have" : ""}${selected ? " selected" : ""}`}>
-      <input type="checkbox" aria-label={`I have ${entry.label}`} checked={entry.have} onChange={(event) => setHave(mode, entry, event.target.checked)} />
-      {onMap && onSelect ? (
-        <button className="link entry-name" aria-pressed={selected} onClick={onSelect}>
-          {name}
-        </button>
-      ) : (
-        <span className="entry-name">{name}</span>
-      )}
-      <div>{!folded && entry.items.map((item) => <div key={item.id}>{wiki(item)}</div>)}</div>
-      {!(entry.have && inQuest) && (
-        <>
-          {folded && (
-            <details>
-              <summary>or any of {others.length} others</summary>
-              <ul>
-                {entry.items.map((item) => (
-                  <li key={item.id}>
-                    {item.name} {wiki(item)}
-                  </li>
-                ))}
-              </ul>
-            </details>
-          )}
-          <p className="about">{about.filter(Boolean).join(" · ")}</p>
-        </>
-      )}
-    </li>
-  );
+  return <Entry mode={mode} entry={entry} wikiLinks={spots?.wikiLinks ?? {}} about={about} onSelect={onMap ? onSelect : undefined} brief={inQuest ?? false} {...rest} />;
 }
-
-const setHave = (mode: Mode, entry: ChecklistEntry, have: boolean) => void window.tracker.setPacked(mode, [{ id: entry.id, count: entry.count }], have);
 
 /** Loose spawns leave out containers and Scav pockets, so the wiki is the next place to look. */
 function spawnNote(map: Named, entry: ChecklistEntry, spots: MapSpots): string {

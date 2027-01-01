@@ -1,3 +1,4 @@
+import { countDone } from "../shared/quest-order";
 import type { ItemUse, Mode, Quest } from "../shared/types";
 
 export const MODE_NAMES: Record<Mode, string> = { regular: "PvP", pve: "PvE", seasonal: "Seasonal" };
@@ -6,13 +7,13 @@ export const MODE_NAMES: Record<Mode, string> = { regular: "PvP", pve: "PvE", se
 export const releaseUrl = (version: string) => `https://github.com/d-asai/eft-quest-tracker/releases/tag/v${version}`;
 
 export function questName(quest: Quest): string {
-  return quest.name ?? `Unlisted quest …${quest.id.slice(-6)}`;
+  return quest.name ?? `Quest …${quest.id.slice(-6)}`;
 }
 
 /** Counts required objectives only. */
 export function progress(quest: Quest): string {
-  const required = quest.objectives.filter((objective) => !objective.optional);
-  return required.length ? `${required.filter((objective) => objective.done).length}/${required.length}` : "";
+  const { done, total } = countDone(quest);
+  return total ? `${done}/${total}` : "";
 }
 
 const USES: Record<ItemUse["kind"], string> = {

@@ -3,16 +3,33 @@ import { version } from "../../package.json";
 import { MODES, type AppState, type UpdateState } from "../shared/types";
 import { iconUrl } from "./app-icon";
 import { MODE_NAMES, releaseUrl } from "./format";
-import { ACCENTS, BACKGROUNDS, DEFAULT_THEME, ICONS, parseColour, type Theme } from "./theme";
+import { Preview } from "./Preview";
+import { ACCENTS, BACKGROUNDS, DEFAULT_THEME, ICONS, parseColour, TEXT_SIZES, type Theme } from "./theme";
 
 interface Props {
   state: AppState;
   update: UpdateState;
   theme: Theme;
   onTheme(theme: Theme): void;
+  section: SettingsSection;
+  onSection(section: SettingsSection): void;
 }
 
-export function SettingsView({ state, update, theme, onTheme }: Props) {
+export type SettingsSection = "logs" | "wipes" | "appearance" | "updates" | "about";
+const SECTIONS: [SettingsSection, string][] = [
+  ["logs", "Game logs"],
+  ["wipes", "Wipe dates"],
+  ["appearance", "Appearance"],
+  ["updates", "Updates"],
+  ["about", "About"],
+];
+const ROWS: [name: string, rows: Theme["rows"]][] = [
+  ["Standard", "standard"],
+  ["Compact", "compact"],
+];
+const SOURCE = "https://github.com/d-asai/eft-quest-tracker/";
+
+export function SettingsView({ state, update, theme, onTheme, section, onSection }: Props) {
   const [notFound, setNotFound] = useState(false);
   const [hex, setHex] = useState(theme.accent.toUpperCase());
   const setAccent = (accent: string) => {
@@ -22,9 +39,18 @@ export function SettingsView({ state, update, theme, onTheme }: Props) {
 
   return (
     <main className="settings">
-      <div>
-        <section className="panel" aria-label="Logs">
-          <h2 className="panel-head">logs</h2>
+      <nav aria-label="Settings">
+        {SECTIONS.map(([name, label]) => (
+          <button key={name} className="tab" aria-pressed={name === section} onClick={() => onSection(name)}>
+            {label}
+            {name === "updates" && update.version && <span className="in-game">new</span>}
+          </button>
+        ))}
+      </nav>
+      <div className="settings-page">
+        {section === "logs" && (
+        <section className="panel" aria-label="Game logs">
+          <h2 className="panel-head">game logs</h2>
           <div className="panel-body">
             <dl>
               <dt>folder</dt>
@@ -43,7 +69,8 @@ export function SettingsView({ state, update, theme, onTheme }: Props) {
             </div>
           </div>
         </section>
-
+        )}
+        {section === "wipes" && (
         <section className="panel" aria-label="Wipe dates">
           <h2 className="panel-head">wipe dates</h2>
           <div className="panel-body">
@@ -56,38 +83,9 @@ export function SettingsView({ state, update, theme, onTheme }: Props) {
             ))}
           </div>
         </section>
-
-        <section className="panel" aria-label="Updates">
-          <h2 className="panel-head">updates</h2>
-          <div className="panel-body">
-            <dl>
-              <dt>version</dt>
-              <dd>{version}</dd>
-              <dt>status</dt>
-              <dd className={update.version ? "accent" : ""} role="status">
-                {updateText(update)}
-              </dd>
-            </dl>
-            <p className="muted">The app looks for a new version every hour and tells you. It only downloads and installs one when you choose to.</p>
-            <div className="actions">
-              {update.status === "available" && update.version ? (
-                <>
-                  <button className="primary" onClick={() => void window.tracker.installUpdate()}>
-                    Update and restart
-                  </button>
-                  <Link to={releaseUrl(update.version)}>What's new</Link>
-                </>
-              ) : (
-                <button disabled={!["latest", "failed"].includes(update.status)} onClick={() => void window.tracker.checkForUpdate()}>
-                  Check now
-                </button>
-              )}
-            </div>
-          </div>
-        </section>
-      </div>
-
-      <div>
+        )}
+        {section === "appearance" && (
+          <>
         <section className="panel" aria-label="Appearance">
           <h2 className="panel-head">appearance</h2>
           <div className="panel-body">
@@ -128,6 +126,10 @@ export function SettingsView({ state, update, theme, onTheme }: Props) {
               ))}
             </div>
             <p className="muted">It takes your colours, on the taskbar and in the Start menu. Windows can need a moment to show it.</p>
+            <p>Text size</p>
+            <Choice label="Text size" options={TEXT_SIZES} chosen={theme.textSize} onChoose={(textSize) => onTheme({ ...theme, textSize })} />
+            <p>Row spacing</p>
+            <Choice label="Row spacing" options={ROWS} chosen={theme.rows} onChoose={(rows) => onTheme({ ...theme, rows })} />
             <hr />
             <label className="check">
               <input type="checkbox" checked={theme.rainbow} onChange={(event) => onTheme({ ...theme, rainbow: event.target.checked })} />
@@ -136,7 +138,7 @@ export function SettingsView({ state, update, theme, onTheme }: Props) {
             <div className="actions">
               <button
                 onClick={() => {
-                  onTheme({ ...DEFAULT_THEME, icon: theme.icon });
+                  onTheme({ ...theme, accent: DEFAULT_THEME.accent, background: DEFAULT_THEME.background, rainbow: false });
                   setHex(DEFAULT_THEME.accent.toUpperCase());
                 }}
               >
@@ -145,10 +147,48 @@ export function SettingsView({ state, update, theme, onTheme }: Props) {
             </div>
           </div>
         </section>
-
-        <section className="panel" aria-label="Credits">
-          <h2 className="panel-head">credits</h2>
+            <Preview theme={theme} />
+          </>
+        )}
+        {section === "updates" && (
+        <section className="panel" aria-label="Updates">
+          <h2 className="panel-head">updates</h2>
           <div className="panel-body">
+            <dl>
+              <dt>version</dt>
+              <dd>{version}</dd>
+              <dt>status</dt>
+              <dd className={update.version ? "accent" : ""} role="status">
+                {updateText(update)}
+              </dd>
+            </dl>
+            <p className="muted">The app looks for a new version every hour and tells you. It only downloads and installs one when you choose to.</p>
+            <div className="actions">
+              {update.status === "available" && update.version ? (
+                <>
+                  <button className="primary" onClick={() => void window.tracker.installUpdate()}>
+                    Update and restart
+                  </button>
+                  <Link to={releaseUrl(update.version)}>What's new</Link>
+                </>
+              ) : (
+                <button disabled={!["latest", "failed"].includes(update.status)} onClick={() => void window.tracker.checkForUpdate()}>
+                  Check now
+                </button>
+              )}
+            </div>
+          </div>
+        </section>
+        )}
+        {section === "about" && (
+        <section className="panel" aria-label="About">
+          <h2 className="panel-head">about</h2>
+          <div className="panel-body">
+            <p>
+              EFT Quest Tracker {version}. The code is on <Link to={SOURCE}>GitHub</Link>.
+            </p>
+            <p>This app only reads the game's log files. It is not affiliated with Battlestate Games.</p>
+            <h3>Credits</h3>
             <p>
               Quest, item and map data, and pictures of traders, quests and items, from <Link to="https://tarkov.dev/">tarkov.dev</Link>. The pictures belong to
               Battlestate Games.
@@ -162,9 +202,9 @@ export function SettingsView({ state, update, theme, onTheme }: Props) {
               <Link to="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</Link>. Non-commercial use only. Satellite maps from{" "}
               <Link to="https://tarkov.dev/">tarkov.dev</Link>.
             </p>
-            <p className="muted">This app only reads the game's log files. It is not affiliated with Battlestate Games.</p>
           </div>
         </section>
+        )}
       </div>
     </main>
   );
@@ -192,6 +232,19 @@ function Swatches({ colours, chosen, onChoose }: { colours: [name: string, colou
     <div className="swatches">
       {colours.map(([name, colour]) => (
         <button key={colour} aria-label={name} title={name} aria-pressed={colour === chosen} style={{ background: colour }} onClick={() => onChoose(colour)} />
+      ))}
+    </div>
+  );
+}
+
+/** One of a few options, side by side. */
+function Choice<T extends string | number>({ label, options, chosen, onChoose }: { label: string; options: [name: string, value: T][]; chosen: T; onChoose(value: T): void }) {
+  return (
+    <div className="views" role="group" aria-label={label}>
+      {options.map(([name, value]) => (
+        <button key={name} aria-pressed={value === chosen} onClick={() => onChoose(value)}>
+          {name}
+        </button>
       ))}
     </div>
   );

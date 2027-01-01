@@ -1,27 +1,37 @@
 import { useEffect, useState } from "react";
+import { orderQuests, QUEST_ORDERS } from "../shared/quest-order";
 import { matches } from "../shared/search";
 import type { ItemQuest, ItemSearch, ItemUse, Mode, Named, Quest } from "../shared/types";
 import { describeUse, progress, questName } from "./format";
 import { GameImage } from "./GameImage";
+import { Icon } from "./Icon";
+import { useSaved } from "./saved";
 
 interface Props {
   mode: Mode;
   active: Quest[];
+  /** Whether the quest data has loaded. */
+  hasTasks: boolean;
   corrected: Quest[];
   selectedId: string | undefined;
+  pinned: readonly string[];
+  onPin(id: string): void;
   onSelect(id: string): void;
   onAdd(): void;
 }
 
+/** Ctrl+F goes to the field with this ID. */
+export const SEARCH_ID = "quest-search";
 const ANYWHERE = "Any map";
 const MIN_ITEM_SEARCH = 2;
 const MAX_USES = 3;
 const MAX_OTHERS = 50;
 const NOTHING: ItemSearch = { quests: [], unused: [] };
 
-export function QuestList({ mode, active, corrected, selectedId, onSelect, onAdd }: Props) {
+export function QuestList({ mode, active, hasTasks, corrected, selectedId, pinned, onPin, onSelect, onAdd }: Props) {
   const [search, setSearch] = useState("");
   const [map, setMap] = useState("");
+  const [order, setOrder] = useSaved("quest-order", (saved) => QUEST_ORDERS.find(([name]) => name === saved)?.[0] ?? "recent");
   const maps = [...new Set(active.flatMap((quest) => quest.maps.map((entry) => entry.name)))].sort();
 
   const text = search.trim();
@@ -29,7 +39,8 @@ export function QuestList({ mode, active, corrected, selectedId, onSelect, onAdd
   const uses = new Map(found.quests.map((quest) => [quest.id, quest.uses]));
 
   const onMap = (quest: { maps: Named[] }) => !map || (map === ANYWHERE ? quest.maps.length === 0 : quest.maps.some((entry) => entry.name === map));
-  const shown = active.filter((quest) => onMap(quest) && (uses.has(quest.id) || matches(text, `${questName(quest)} ${quest.trader}`)));
+  const isShown = (quest: Quest) => onMap(quest) && (uses.has(quest.id) || matches(text, `${questName(quest)} ${quest.trader}`));
+  const shown = orderQuests(active.filter(isShown), order, pinned);
   const others = found.quests.filter((quest) => onMap(quest) && !active.some(({ id }) => id === quest.id));
   // What is finished comes last.
   const finished = (quest: ItemQuest) => Number(quest.status === "completed");
@@ -41,7 +52,16 @@ export function QuestList({ mode, active, corrected, selectedId, onSelect, onAdd
         active quests <span className="count">{active.length}</span>
       </h2>
       <div className="filters">
-        <input type="search" placeholder="Search quests, items or keys" aria-label="Search" value={search} onChange={(e) => setSearch(e.target.value)} />
+        <input
+          id={SEARCH_ID}
+          type="search"
+          placeholder="Search quests, items or keys"
+          aria-label="Search"
+          title="Ctrl+F"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+        />
+        <button onClick={onAdd}>Add quest</button>
         <select aria-label="Map" value={maps.includes(map) || map === ANYWHERE ? map : ""} onChange={(e) => setMap(e.target.value)}>
           <option value="">All maps</option>
           <option value={ANYWHERE}>Not tied to a map</option>
@@ -49,21 +69,36 @@ export function QuestList({ mode, active, corrected, selectedId, onSelect, onAdd
             <option key={name}>{name}</option>
           ))}
         </select>
-        <button onClick={onAdd}>Add quest</button>
+        <select aria-label="Sort by" title="Sort by" value={order} onChange={(e) => setOrder(QUEST_ORDERS.find(([name]) => name === e.target.value)![0])}>
+          {QUEST_ORDERS.map(([name, label]) => (
+            <option key={name} value={name}>
+              {label}
+            </option>
+          ))}
+        </select>
       </div>
 
       <div className="scroll">
         <ul className="quests">
           {shown.map((quest) => (
-            <li key={quest.id}>
+            <li key={quest.id} className={pinned.includes(quest.id) ? "pinned" : ""}>
               <button className="quest" aria-current={quest.id === selectedId} onClick={() => onSelect(quest.id)}>
                 <GameImage className="face" source={quest.traderImage} />
                 <span className="quest-name">{questName(quest)}</span>
                 <span className="quest-progress">{progress(quest)}</span>
                 <span className="muted">
-                  {[quest.trader, quest.maps.map((entry) => entry.name).join(", ")].filter(Boolean).join(" · ") || "No details on tarkov.dev"}
+                  {[quest.trader, quest.maps.map((entry) => entry.name).join(", ")].filter(Boolean).join(" · ") || (hasTasks ? "Not listed on tarkov.dev yet" : "Waiting for the quest data")}
                 </span>
                 <Uses uses={uses.get(quest.id)} isDone={(id) => quest.objectives.some((objective) => objective.id === id && objective.done)} />
+              </button>
+              <button
+                className="pin-button"
+                aria-label={`Pin ${questName(quest)} to the top`}
+                title={pinned.includes(quest.id) ? "Unpin" : "Pin to top"}
+                aria-pressed={pinned.includes(quest.id)}
+                onClick={() => onPin(quest.id)}
+              >
+                <Icon name="pin" />
               </button>
             </li>
           ))}

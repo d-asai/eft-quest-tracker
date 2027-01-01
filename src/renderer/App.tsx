@@ -1,13 +1,19 @@
 import { useEffect, useState } from "react";
+import { flushSync } from "react-dom";
 import { version } from "../../package.json";
+import { orderQuests } from "../shared/quest-order";
 import { MODES, type AppState, type Mode, type Named, type UpdateState } from "../shared/types";
 import { AddQuest } from "./AddQuest";
 import { applyIcon } from "./app-icon";
 import { ChecklistView } from "./ChecklistView";
+import { NoQuests } from "./EmptyState";
 import { MODE_NAMES, releaseUrl } from "./format";
+import { Icon, type IconName } from "./Icon";
 import { QuestDetails } from "./QuestDetails";
-import { QuestList } from "./QuestList";
-import { SettingsView } from "./SettingsView";
+import { QuestList, SEARCH_ID } from "./QuestList";
+import { asStrings, useSaved } from "./saved";
+import { SettingsView, type SettingsSection } from "./SettingsView";
+import { SplitView } from "./SplitView";
 import { applyTheme, loadTheme } from "./theme";
 
 /** What the raid view shows: a map, and possibly a quest to point out on it. */
@@ -22,10 +28,10 @@ const RAID_START_MS = 10 * 60_000;
 const DECLINED_KEY = "declined-update";
 
 type View = "quests" | "checklist" | "settings";
-const VIEWS: { view: View; name: string; short: string; icon: string }[] = [
-  { view: "quests", name: "Quests", short: "Quests", icon: "M4 5h2M9 5h11M4 12h2M9 12h11M4 19h2M9 19h11" },
-  { view: "checklist", name: "Pre-raid checklist", short: "Raid", icon: "M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14" },
-  { view: "settings", name: "Settings", short: "Settings", icon: "M4 6h9M17 6h3M15 4v4M4 12h3M11 12h9M9 10v4M4 18h9M17 18h3M15 16v4" },
+const VIEWS: { view: View; name: string; short: string; icon: IconName }[] = [
+  { view: "quests", name: "Quests", short: "Quests", icon: "quests" },
+  { view: "checklist", name: "Pre-raid checklist", short: "Raid", icon: "map" },
+  { view: "settings", name: "Settings", short: "Settings", icon: "settings" },
 ];
 
 export function App() {
@@ -35,6 +41,8 @@ export function App() {
   const [adding, setAdding] = useState(false);
   const [view, setView] = useState<View>("quests");
   const [raid, setRaid] = useState<Raid>({ map: null, questId: null });
+  const [section, setSection] = useState<SettingsSection>("logs");
+  const [pinned, setPinned] = useSaved("pinned-quests", readPinned);
   const [theme, setTheme] = useState(loadTheme);
   const [update, setUpdate] = useState<UpdateState>({ status: "none" });
   /** The version the user said "Not now" to. It is not announced again. */
@@ -56,6 +64,19 @@ export function App() {
     return stop;
   }, []);
 
+  useEffect(() => {
+    const press = (event: KeyboardEvent) => {
+      if (event.key.toLowerCase() !== "f" || !event.ctrlKey || event.altKey || event.shiftKey) return;
+      event.preventDefault();
+      flushSync(() => setView("quests"));
+      const search = document.getElementById(SEARCH_ID) as HTMLInputElement | null;
+      search?.focus();
+      search?.select();
+    };
+    window.addEventListener("keydown", press);
+    return () => window.removeEventListener("keydown", press);
+  }, []);
+
   // Follow the game when it switches mode; the tabs still let you look at another one.
   const gameMode = state?.gameMode ?? null;
   useEffect(() => {
@@ -73,7 +94,15 @@ export function App() {
 
   if (!state) return null;
   const { active, corrected } = state.modes[mode];
-  const selected = active.find((quest) => quest.id === selectedId) ?? active[0];
+  const pins = pinned[mode];
+  const togglePin = (id: string) => setPinned({ ...pinned, [mode]: pins.includes(id) ? pins.filter((other) => other !== id) : [...pins, id] });
+  const selected = active.find((quest) => quest.id === selectedId) ?? orderQuests(active, "recent", pins)[0];
+  const otherMode = gameMode === mode ? null : gameMode;
+  const addQuest = () => {
+    setView("quests");
+    setAdding(true);
+  };
+  const noQuests = <NoQuests mode={mode} otherMode={otherMode} onSwitch={setMode} onAdd={addQuest} />;
 
   return (
     <div className="app">
@@ -84,19 +113,23 @@ export function App() {
         <nav aria-label="Game mode">
           {MODES.map((name) => (
             <button key={name} className="tab" aria-pressed={name === mode} onClick={() => setMode(name)}>
-              {MODE_NAMES[name]} <span className="count">{state.modes[name].active.length}</span>
+              {MODE_NAMES[name]} <span className="count">{state.modes[name].active.length}</span>{" "}
+              {name === gameMode && <span className="in-game" title="The mode the game was last in">in game</span>}
             </button>
           ))}
         </nav>
+        {otherMode && (
+          <button className="switch-mode" title={`You are viewing ${MODE_NAMES[mode]}. The game was last in ${MODE_NAMES[otherMode]}.`} onClick={() => setMode(otherMode)}>
+            <span>Game was last in {MODE_NAMES[otherMode]}</span> Switch to {MODE_NAMES[otherMode]}
+          </button>
+        )}
       </header>
 
       <div className="body">
         <nav className="rail" aria-label="View">
           {VIEWS.map(({ view: name, name: label, short, icon }) => (
             <button key={name} aria-label={label} title={label} aria-pressed={name === view} onClick={() => setView(name)}>
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <path d={icon} />
-              </svg>
+              <Icon name={icon} />
               {short}
             </button>
           ))}
@@ -142,19 +175,22 @@ export function App() {
           )}
 
           {view === "settings" ? (
-            <SettingsView state={state} update={update} theme={theme} onTheme={setTheme} />
+            <SettingsView state={state} update={update} theme={theme} onTheme={setTheme} section={section} onSection={setSection} />
           ) : !state.logsDir && active.length === 0 && !adding ? (
             <Welcome searching={state.searching} onAdd={() => setAdding(true)} />
           ) : view === "checklist" ? (
-            <ChecklistView key={mode} mode={mode} state={state.modes[mode]} raid={raid} onRaid={setRaid} />
+            <ChecklistView key={mode} mode={mode} state={state.modes[mode]} raid={raid} onRaid={setRaid} noQuests={noQuests} />
           ) : (
-            <main className="columns">
+            <SplitView>
               <QuestList
                 key={mode}
                 mode={mode}
                 active={active}
+                hasTasks={state.modes[mode].hasTasks}
                 corrected={corrected}
                 selectedId={adding ? undefined : selected?.id}
+                pinned={pins}
+                onPin={togglePin}
                 onSelect={(id) => {
                   setSelectedId(id);
                   setAdding(false);
@@ -177,6 +213,9 @@ export function App() {
                   key={`${mode}/${selected.id}`}
                   mode={mode}
                   quest={selected}
+                  state={state.modes[mode]}
+                  pinned={pins.includes(selected.id)}
+                  onPin={() => togglePin(selected.id)}
                   onShow={(map) => {
                     setRaid({ map, questId: selected.id });
                     setView("checklist");
@@ -184,13 +223,10 @@ export function App() {
                 />
               ) : (
                 <section className="panel details" aria-label="Quest details">
-                  <h2 className="panel-head">quest</h2>
-                  <div className="panel-body">
-                    <p className="muted">Accept a quest in the game and it will appear here, or add one by hand.</p>
-                  </div>
+                  {noQuests}
                 </section>
               )}
-            </main>
+            </SplitView>
           )}
         </div>
       </div>
@@ -206,7 +242,13 @@ export function App() {
           {gameRaid && `. Last map loaded: ${gameRaid.map.name}, ${gameRaid.time.slice(0, 16)}`}
         </span>
         {update.version && update.version === declined && (
-          <button className="link" onClick={() => setView("settings")}>
+          <button
+            className="link"
+            onClick={() => {
+              setView("settings");
+              setSection("updates");
+            }}
+          >
             {update.status === "downloading" ? `Downloading ${update.version}` : `Version ${update.version} is available`}
           </button>
         )}
@@ -214,6 +256,12 @@ export function App() {
       </footer>
     </div>
   );
+}
+
+/** IDs of pinned quests. */
+function readPinned(saved: unknown): Record<Mode, string[]> {
+  const from = (saved ?? {}) as Partial<Record<Mode, unknown>>;
+  return { regular: asStrings(from.regular), pve: asStrings(from.pve), seasonal: asStrings(from.seasonal) };
 }
 
 function Welcome({ searching, onAdd }: { searching: boolean; onAdd(): void }) {

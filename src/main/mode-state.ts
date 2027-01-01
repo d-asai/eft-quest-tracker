@@ -8,7 +8,7 @@ export function buildModeState(
   logged: QuestChange[],
   saved: ModeData,
   findDetails: (questId: string) => any,
-): ModeState {
+): Omit<ModeState, "hasTasks"> {
   const log = new Map(logged.map((change) => [change.taskId, change]));
   const active: Quest[] = [];
   const corrected: Quest[] = [];
@@ -29,6 +29,7 @@ export function buildModeState(
       image: details?.taskImageLink ?? "",
       wikiLink: details?.wikiLink ?? "",
       maps: uniqueById((details?.objectives ?? []).flatMap((o: any) => o.maps)),
+      requirements: details ? requirements(details, findDetails) : [],
       objectives: (details?.objectives ?? []).map((o: any) => ({
         id: o.id,
         type: o.type,
@@ -58,6 +59,22 @@ export function buildModeState(
     packed: saved.packed,
     wipeDate: saved.wipeDate,
   };
+}
+
+const STATUS_WORDS: Record<string, string> = { complete: "completed", active: "accepted", failed: "failed" };
+const COMPARED: Record<string, string> = { ">=": " or more", "<=": " or less" };
+
+/** Player level, trader standing and earlier quests. Conditions that tarkov.dev only knows by number are left out. */
+function requirements(details: any, findDetails: (questId: string) => any): string[] {
+  const level = details.minPlayerLevel > 1 ? [`Player level ${details.minPlayerLevel}`] : [];
+  const traders = (details.traderRequirements ?? []).map(({ trader, requirementType, compareMethod, value }: any) =>
+    requirementType === "level" ? `${trader.name} loyalty level ${value}` : `${trader.name} reputation ${value}${COMPARED[compareMethod] ?? ""}`,
+  );
+  const quests = (details.taskRequirements ?? []).flatMap(({ task, status }: any) => {
+    const name = findDetails(task)?.name;
+    return name ? [`${name} ${status.map((word: string) => STATUS_WORDS[word] ?? word).join(" or ")}`] : [];
+  });
+  return [...level, ...traders, ...quests];
 }
 
 /** tarkov.dev lists some zones twice. */

@@ -13,7 +13,7 @@ const objective = (fields: Partial<Objective>): Objective => ({
   markerItem: null, questItem: null, foundInRaid: false, zones: [], locations: [], done: false, ...fields,
 });
 const quest: Quest = {
-  id: "q", name: "Quest", trader: "", traderImage: "", image: "", wikiLink: "", maps: [customs], status: "active", manual: false, since: "2026-12-10",
+  id: "q", name: "Quest", trader: "", traderImage: "", image: "", wikiLink: "", maps: [customs], status: "active", requirements: [], manual: false, since: "2026-12-10",
   objectives: [
     objective({ id: "mark", description: "Mark it", markerItem: { id: "m1", name: "Marker" }, zones: [{ mapId: "customs", position: at(1), outline: [at(0), at(2)] }, { mapId: "woods", position: at(9), outline: [] }] }),
     objective({ id: "find", type: "findQuestItem", questItem: { id: "x1", name: "Folder" }, requiredKeys: [[key]], locations: [{ mapId: "customs", position: at(3) }, { mapId: "customs", position: at(4) }] }),

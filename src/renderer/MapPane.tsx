@@ -5,6 +5,7 @@ import { groupNearby, textBox, withoutOverlaps, type Box } from "../shared/map-l
 import { boundsToLatLng, floorsAt, fromPixel, toLatLng, toPixel, turnedAngle, turnedTile, type MapConfig } from "../shared/map-geometry";
 import { questRef, type MapMarker, type MarkerKind } from "../shared/markers";
 import { Chip, chipHtml, FIXED, KINDS, questColour } from "./Chip";
+import { Icon, type IconName } from "./Icon";
 import { floorImage, loadDrawing } from "./map-drawing";
 
 interface Props {
@@ -17,8 +18,15 @@ interface Props {
   /** What the selected entry is called. */
   selectedName: string;
   onSelect(ref: string | null): void;
+  /** Markers with one of these refs light up. */
+  hovered: readonly string[];
+  onHover(refs: readonly string[]): void;
+  /** Whether the list beside the map is shown. */
+  sidebar: boolean;
+  onSidebar(shown: boolean): void;
 }
 
+const NO_REFS: readonly string[] = [];
 const PIN_HEIGHT = 22;
 /** As wide as the chips in styles.css. */
 const CHIP_WIDTH = 22;
@@ -57,7 +65,7 @@ const DRAWING_CREDIT =
   '<a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank">CC BY-NC-SA 4.0</a> | Data: <a href="https://tarkov.dev/" target="_blank">tarkov.dev</a>';
 const SATELLITE_CREDIT = 'Map and data: <a href="https://tarkov.dev/" target="_blank">tarkov.dev</a>';
 
-export function MapPane({ config, markers, numbers, selected, selectedName, onSelect }: Props) {
+export function MapPane({ config, markers, numbers, selected, selectedName, onSelect, hovered, onHover, sidebar, onSidebar }: Props) {
   const container = useRef<HTMLDivElement>(null);
   const [svg, setSvg] = useState("");
   const mainFloor = config.mainFloor ?? "Main level";
@@ -72,6 +80,8 @@ export function MapPane({ config, markers, numbers, selected, selectedName, onSe
   const [chosenTurn, setChosenTurn] = useState(() => savedTurn(config));
   /** The map with the turn it was made for. Turning makes a new one. */
   const [{ map, quarters }, setShown] = useState<{ map: L.Map | null; quarters: number }>({ map: null, quarters: 0 });
+  /** The pins that are on the map now. */
+  const pinsShown = useRef<Pin[]>([]);
   /** Where the map was before it was turned, unless all of it was in view. */
   const lastView = useRef<{ center: L.LatLng; zoom: number } | null>(null);
 
@@ -87,6 +97,7 @@ export function MapPane({ config, markers, numbers, selected, selectedName, onSe
       crs: createCrs(config, chosenTurn),
       minZoom: 0,
       maxZoom: config.maxZoom,
+      zoomControl: false,
       zoomSnap: 0.25,
       zoomDelta: 0.5,
     });
@@ -96,7 +107,14 @@ export function MapPane({ config, markers, numbers, selected, selectedName, onSe
     if (lastView.current) created.setView(lastView.current.center, lastView.current.zoom, { animate: false });
     setZoom(created.getZoom());
     created.on("zoomend", () => setZoom(created.getZoom()));
-    const resized = new ResizeObserver(() => created.invalidateSize());
+    const resized = new ResizeObserver(() => {
+      // A map that is shown whole stays whole when the list is folded away or the window changes.
+      const wasWhole = created.getZoom() <= wholeMap.current;
+      created.invalidateSize();
+      const whole = L.latLngBounds(boundsToLatLng(config.bounds));
+      wholeMap.current = created.getBoundsZoom(whole);
+      if (wasWhole) created.fitBounds(whole, { animate: false });
+    });
     resized.observe(container.current!);
     setShown({ map: created, quarters: chosenTurn });
     let current = true;
@@ -161,16 +179,17 @@ export function MapPane({ config, markers, numbers, selected, selectedName, onSe
     if (!map) return;
     const layer = L.layerGroup();
     const closeUp = zoom >= wholeMap.current + CLOSE_UP;
-    // A chosen quest or item has the map to itself, apart from the ways out and the bosses.
+    // Everything that does not belong to the chosen quest or item steps back.
     const alone = selected !== null && !placed.some(({ kind, refs }) => FIXED.has(kind) && refs.includes(selected));
     const shown = placed
       .map((marker): Shown => {
         const highlighted = selected !== null && marker.refs.includes(selected);
         const { x, y } = map.project(toLatLng(marker.position), zoom);
         // Pins on other floors shrink to dots.
-        return { ...marker, x, y, highlighted, minor: !highlighted && !marker.floors.includes(floor) && !FIXED.has(marker.kind) };
+        const minor = !highlighted && !marker.floors.includes(floor) && !FIXED.has(marker.kind);
+        return { ...marker, x, y, highlighted, minor, dimmed: alone && !highlighted };
       })
-      .filter(({ kind, highlighted }) => highlighted || (!hidden.has(kind) && (!alone || FIXED.has(kind))));
+      .filter(({ kind, highlighted }) => highlighted || !hidden.has(kind));
     const rank = (marker: Shown) => (marker.minor ? KINDS.length : 0) + KINDS.findIndex(({ kind }) => kind === marker.kind);
     shown.sort((a, b) => rank(a) - rank(b));
 
@@ -187,18 +206,22 @@ export function MapPane({ config, markers, numbers, selected, selectedName, onSe
       const chips = chipsOf(group, numbers, selected);
       const [width, height] = first.minor ? [DOT_SIZE, DOT_SIZE] : [chips.reduce((sum, chip) => sum + chip.width, 0), PIN_HEIGHT];
       obstacles.push({ x: first.x - width / 2, y: first.y - height / 2, width, height });
-      layer.addLayer(createPin(group, chips, [width, height], floor, numbers, onSelect));
-      for (const { outline, minor, refs } of group) {
+      const pin = createPin(group, chips, [width, height], floor, numbers, onSelect);
+      const refs = [...new Set(group.flatMap((marker) => marker.refs))];
+      pin.marker.on("mouseover", () => onHover(refs)).on("mouseout", () => onHover(NO_REFS));
+      layer.addLayer(pin.marker);
+      pinsShown.current.push({ ...pin, refs });
+      for (const { outline, minor, dimmed, refs } of group) {
         if (outline.length < 3 || minor) continue;
         const number = numbersOf(refs, numbers, selected)[0];
-        layer.addLayer(L.polygon(outline.map(toLatLng), { className: `zone ${number === undefined ? "" : questColour(number)}`, interactive: false }));
+        layer.addLayer(L.polygon(outline.map(toLatLng), { className: `zone ${number === undefined ? "" : questColour(number)} ${dimmed ? "dimmed" : ""}`, interactive: false }));
       }
       return { group, width };
     });
 
     // Names go to the right of their pin, unless they would leave the map there.
     const edge = Math.max(...boundsToLatLng(config.bounds).map((corner) => map.project(corner, zoom).x));
-    const isNamed = ({ minor, highlighted, kind }: Shown) => !minor && (highlighted || closeUp || FIXED.has(kind));
+    const isNamed = ({ minor, dimmed, highlighted, kind }: Shown) => !minor && (highlighted || (closeUp && !dimmed) || FIXED.has(kind));
     const names = pins
       .filter(({ group: [first] }) => isNamed(first))
       .map(({ group: [first, ...others], width: pinWidth }) => {
@@ -231,8 +254,20 @@ export function MapPane({ config, markers, numbers, selected, selectedName, onSe
     for (const name of withoutOverlaps([...names, ...places], obstacles)) layer.addLayer(name.layer);
 
     layer.addTo(map);
-    return () => void layer.remove();
-  }, [map, zoom, placed, numbers, selected, floor, hidden, config, quarters]);
+    return () => {
+      layer.remove();
+      pinsShown.current = [];
+      onHover(NO_REFS); // The mouse does not leave a pin that is taken away.
+    };
+  }, [map, zoom, placed, numbers, selected, floor, hidden, config, quarters, onHover]);
+
+  useEffect(() => {
+    for (const { marker, refs, offset } of pinsShown.current) {
+      const lit = refs.some((ref) => hovered.includes(ref));
+      marker.getElement()?.classList.toggle("lit", lit);
+      marker.setZIndexOffset(lit ? LIT_OFFSET : offset);
+    }
+  }, [hovered]);
 
   // How far the map can be dragged. A few extracts are well outside it, and have to stay within reach.
   useEffect(() => {
@@ -242,6 +277,7 @@ export function MapPane({ config, markers, numbers, selected, selectedName, onSe
   }, [map, placed, config]);
 
   // Selecting something moves the map to its markers, and letting go of it shows the whole map and the earlier floor again. The first one decides the floor: doors come before key spawns.
+  const [focusing, setFocusing] = useState(0);
   const latest = useRef(placed);
   latest.current = placed;
   /** The floor before anything was selected, or null while nothing is. */
@@ -250,7 +286,10 @@ export function MapPane({ config, markers, numbers, selected, selectedName, onSe
     if (!map) return;
     const targets = latest.current.filter((marker) => selected !== null && marker.refs.includes(selected));
     let bounds = L.latLngBounds(targets.map((marker) => toLatLng(marker.position)));
-    let options: L.FitBoundsOptions = { paddingTopLeft: [80, 80], paddingBottomRight: [270, 80], maxZoom: config.maxZoom - 1.5 };
+    // Leaves room for the names beside the pins, but never more than half of a small map.
+    const { x: width, y: height } = map.getSize();
+    const side = Math.min(80, height / 4);
+    let options: L.FitBoundsOptions = { paddingTopLeft: [Math.min(80, width * 0.15), side], paddingBottomRight: [Math.min(270, width * 0.35), side], maxZoom: config.maxZoom - 1.5 };
     if (targets.length > 0) {
       const { floors } = targets[0]!;
       earlierFloor.current ??= floor;
@@ -268,7 +307,7 @@ export function MapPane({ config, markers, numbers, selected, selectedName, onSe
     };
     show();
     return () => void map.off("moveend", show);
-  }, [map, selected, config]);
+  }, [map, selected, config, focusing]);
 
   const shownFloor = config.floors.find(({ name }) => name === floor);
   const toggle = (name: string) =>
@@ -283,6 +322,11 @@ export function MapPane({ config, markers, numbers, selected, selectedName, onSe
     localStorage.setItem(turnKey(config), String(next));
     setChosenTurn(next);
   };
+  const tool = (icon: IconName, name: string, act: () => void, { pressed, disabled }: { pressed?: boolean; disabled?: boolean } = {}) => (
+    <button className="icon-button" aria-label={name} title={name} aria-pressed={pressed} disabled={disabled} onClick={act}>
+      <Icon name={icon} />
+    </button>
+  );
   const layerBox = ({ kind, name }: (typeof KINDS)[number]) => (
     <label key={kind} className="filter">
       <input type="checkbox" checked={!hidden.has(kind)} onChange={() => toggle(kind)} />
@@ -293,16 +337,9 @@ export function MapPane({ config, markers, numbers, selected, selectedName, onSe
 
   return (
     <div className="panel map-pane">
-      <div className="map-tools">
-        {selected === null ? (
-          <p className="focus muted">{numbers.size > 0 && "Numbers and colours match the quest list. Click a pin or a quest."}</p>
-        ) : (
-          <div className="focus">
-            {numbers.has(selected) && <Chip number={numbers.get(selected)} />}
-            <strong>{selectedName}</strong>
-            <button onClick={() => onSelect(null)}>Show all quests</button>
-          </div>
-        )}
+      <div className="map-tools" role="toolbar" aria-label="Map">
+        {tool("sidebar", sidebar ? "Hide the list" : "Show the list", () => onSidebar(!sidebar), { pressed: sidebar })}
+        <p className="map-hint muted">{numbers.size > 0 && "Numbers and colours match the quest list."}</p>
         {config.drawing && config.tiles && (
           <div className="views" role="group" aria-label="Map style">
             {(["drawing", "satellite"] as const).map((name) => (
@@ -332,6 +369,15 @@ export function MapPane({ config, markers, numbers, selected, selectedName, onSe
           </label>
         )}
         <button popoverTarget="map-layers">Layers</button>
+        <div className="tools" role="group" aria-label="Zoom">
+          {tool("minus", "Zoom out", () => map?.zoomOut(), { disabled: zoom <= 0 })}
+          {tool("plus", "Zoom in", () => map?.zoomIn(), { disabled: zoom >= config.maxZoom })}
+          {tool("whole", "Show the whole map", () => map?.fitBounds(boundsToLatLng(config.bounds)))}
+        </div>
+        <div className="tools" role="group" aria-label="Rotate map">
+          {tool("turnLeft", "Rotate left", () => rotateMap(-1))}
+          {tool("turnRight", "Rotate right", () => rotateMap(1))}
+        </div>
         <div id="map-layers" popover="auto" className="layers">
           <h3>Your quests</h3>
           {KINDS.filter(({ kind }) => !FIXED.has(kind)).map(layerBox)}
@@ -348,18 +394,16 @@ export function MapPane({ config, markers, numbers, selected, selectedName, onSe
       </div>
       <div className="map-box">
         <div ref={container} className="map" />
-        <div className="turn" role="group" aria-label="Rotate map">
-          <button aria-label="Rotate left" title="Rotate left" onClick={() => rotateMap(-1)}>
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M4 4v6h6M4.6 10A8 8 0 1 1 4 14" />
-            </svg>
-          </button>
-          <button aria-label="Rotate right" title="Rotate right" onClick={() => rotateMap(1)}>
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M20 4v6h-6M19.4 10A8 8 0 1 0 20 14" />
-            </svg>
-          </button>
-        </div>
+        {selected !== null && (
+          <div className="focus">
+            {numbers.has(selected) && <Chip number={numbers.get(selected)} />}
+            <strong>{selectedName}</strong>
+            <button title="Bring its places back into view" onClick={() => setFocusing(focusing + 1)}>
+              <Icon name="target" /> {selected.startsWith(questRef("")) ? "Focus quest" : "Focus"}
+            </button>
+            <button onClick={() => onSelect(null)}>Show all quests</button>
+          </div>
+        )}
       </div>
       {unreachable ? (
         <p className="map-note">
@@ -428,7 +472,16 @@ class TurnedTiles extends L.TileLayer {
   }
 }
 
-type Shown = MapMarker & { floors: string[]; x: number; y: number; highlighted: boolean; minor: boolean };
+type Shown = MapMarker & { floors: string[]; x: number; y: number; highlighted: boolean; minor: boolean; dimmed: boolean };
+
+/** Above every other pin and name. */
+const LIT_OFFSET = 3000;
+/** A pin on the map, and how far it is normally raised above the others. */
+interface Pin {
+  marker: L.Marker;
+  offset: number;
+  refs: readonly string[];
+}
 
 /** What a selected entry is called is clear from the checklist, so its pins say what is there. A quest has different things to name. */
 function pinName({ kind, title, details, highlighted, floors }: Shown, floor: string, selected: string | null): string {
@@ -483,29 +536,31 @@ function createPin(
   floor: string,
   numbers: ReadonlyMap<string, number>,
   onSelect: (ref: string) => void,
-): L.Layer {
+): Omit<Pin, "refs"> {
   const [first] = group;
   const title = [...new Set(group.map((marker) => marker.title))].join(", ");
   const elsewhere = first.floors.includes(floor) ? "" : ` (${first.floors.join(" or ")})`;
   const number = numbersOf(first.refs, numbers, null)[0];
-  const looks = [first.kind, first.highlighted && "highlighted", first.minor && "minor", first.minor && number !== undefined && questColour(number)];
-  return L.marker(toLatLng(first.position), {
+  const offset = first.highlighted ? 1000 : first.minor ? -1000 : FIXED.has(first.kind) ? -500 : 0;
+  const looks = [first.kind, first.highlighted && "highlighted", first.dimmed && "dimmed", first.minor && "minor", first.minor && number !== undefined && questColour(number)];
+  const marker = L.marker(toLatLng(first.position), {
     icon: L.divIcon({
       className: `pin ${looks.filter(Boolean).join(" ")}`,
       html: first.minor ? "" : chips.map(({ html }) => html).join(""),
       iconSize: size,
     }),
     alt: title,
-    zIndexOffset: first.highlighted ? 1000 : first.minor ? -1000 : FIXED.has(first.kind) ? -500 : 0,
+    zIndexOffset: offset,
   })
-    .bindTooltip(text(title + elsewhere))
+    .bindTooltip(text(title + elsewhere), { direction: "top", offset: [0, -PIN_HEIGHT / 2] })
     .bindPopup(popup(group, numbers, onSelect), { maxHeight: 260 });
+  return { marker, offset };
 }
 
 function createPinName(marker: Shown, name: string, side: "left" | "right", away: number): L.Layer {
   const span = text(name);
   span.style[side === "right" ? "left" : "right"] = `${away}px`;
-  const icon = L.divIcon({ className: `pin-name ${marker.kind}`, html: span, iconSize: [0, 0] });
+  const icon = L.divIcon({ className: `pin-name ${marker.kind} ${marker.dimmed ? "dimmed" : ""}`, html: span, iconSize: [0, 0] });
   return L.marker(toLatLng(marker.position), { icon, interactive: false, keyboard: false, zIndexOffset: 900 });
 }
 

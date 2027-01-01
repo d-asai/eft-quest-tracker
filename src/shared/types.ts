@@ -56,6 +56,8 @@ export interface Quest {
   wikiLink: string;
   /** Empty when the quest is not tied to a map. */
   maps: Named[];
+  /** What it took to get the quest, in plain words. */
+  requirements: string[];
   objectives: Objective[];
   status: QuestStatus;
   /** True when a manual correction, not the log, decided the status. */
@@ -77,6 +79,8 @@ export interface ModeState {
   /** Checklist ticks by entry ID. */
   packed: Record<string, Packed>;
   wipeDate: string;
+  /** False until the quest data has loaded, so that no quest is called unlisted too early. */
+  hasTasks: boolean;
 }
 
 export interface AppState {
@@ -157,8 +161,14 @@ export interface Boss {
   places: { name: string; chance: number; position: Position | null }[];
 }
 
+/** Pictures and wiki pages by item ID. */
+export interface ItemInfo {
+  pictures: Record<string, ItemPicture>;
+  wikiLinks: Record<string, string>;
+}
+
 /** Where the asked-for items are used and found on one map. */
-export interface MapSpots {
+export interface MapSpots extends ItemInfo {
   mapId: string;
   /** tarkov.dev's short name, such as "ground-zero-21". */
   mapName: string;
@@ -168,8 +178,6 @@ export interface MapSpots {
   spawnsKnown: boolean;
   /** Other maps where an item lies around loose, by item ID. */
   elsewhere: Record<string, string[]>;
-  wikiLinks: Record<string, string>;
-  pictures: Record<string, ItemPicture>;
   extracts: Extract[];
   bosses: Boss[];
   /** The latest sighting of the Goons on any map. The time is in milliseconds. */
@@ -204,6 +212,8 @@ export interface TrackerApi {
   getMapSpots(mode: Mode, mapId: string, itemIds: string[]): Promise<MapSpots | null>;
   /** Maps where any of these items lies around loose. Null while that is not known. */
   getItemMaps(mode: Mode, itemIds: string[]): Promise<Named[] | null>;
+  /** Empty while the item data has not been loaded. */
+  getItemInfo(mode: Mode, itemIds: string[]): Promise<ItemInfo>;
   /** The HTML of the quest's wiki page. Fails when it cannot be loaded. */
   getWikiPage(mode: Mode, questId: string): Promise<string>;
   listTasks(mode: Mode): Promise<TaskOption[]>;

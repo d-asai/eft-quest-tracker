@@ -5,14 +5,23 @@ interface Props {
   questId: string;
   objectives: Objective[];
   /** Set where the map is already clear, so that it is not repeated for every objective. */
-  mapName?: string;
+  mapName?: string | undefined;
+  /** Whether the marker under the mouse belongs to this objective. */
+  isLit?(objectiveId: string): boolean;
+  /** The objective under the mouse, or null when the mouse leaves it. */
+  onHover?(objectiveId: string | null): void;
 }
 
-export function ObjectiveList({ mode, questId, objectives, mapName }: Props) {
+export function ObjectiveList({ mode, questId, objectives, mapName, isLit, onHover }: Props) {
   return (
     <ul className="objectives">
       {objectives.map((objective) => (
-        <li key={objective.id}>
+        <li
+          key={objective.id}
+          className={isLit?.(objective.id) ? "lit" : ""}
+          onMouseEnter={() => onHover?.(objective.id)}
+          onMouseLeave={() => onHover?.(null)}
+        >
           <label>
             <input
               type="checkbox"

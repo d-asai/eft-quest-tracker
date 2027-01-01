@@ -3,12 +3,12 @@ import path from "node:path";
 import { findTask, QuestWatcher } from "../../quest-watcher.mjs";
 import { getWikiPage } from "../../tarkov-api.mjs";
 import { localTime, resolveQuest } from "../shared/corrections";
-import { MODES, type AppState, type ItemSearch, type ManualStatus, type MapSpots, type Mode, type Named, type TaskOption } from "../shared/types";
+import { MODES, type AppState, type ItemInfo, type ItemSearch, type ManualStatus, type MapSpots, type Mode, type Named, type TaskOption } from "../shared/types";
 import { findLogsDir, hasSessions } from "./find-logs";
 import { findUses, type IndexedItem } from "./item-uses";
 import type { LoadResult } from "./load-data";
 import createLoader from "./load-data?nodeWorker";
-import { findItemMaps, findMapByScene, findSpots, type MapData } from "./map-spots";
+import { findItemInfo, findItemMaps, findMapByScene, findSpots, type MapData } from "./map-spots";
 import { buildModeState } from "./mode-state";
 import type { Store } from "./store";
 
@@ -43,8 +43,10 @@ export class Tracker extends EventEmitter {
 
   state(): AppState {
     const watcher = this.#watcher;
-    const mode = (name: Mode) =>
-      buildModeState(watcher?.all(name) ?? [], this.store.data.modes[name], (taskId) => findTask(this.#tasks, { mode: name, taskId }));
+    const mode = (name: Mode) => ({
+      ...buildModeState(watcher?.all(name) ?? [], this.store.data.modes[name], (taskId) => findTask(this.#tasks, { mode: name, taskId })),
+      hasTasks: this.#tasks[name] !== undefined,
+    });
 
     const notices = [this.#logProblem, this.#dataProblem];
     if (this.store.damagedCopy) {
@@ -201,6 +203,11 @@ export class Tracker extends EventEmitter {
   getItemMaps(mode: Mode, itemIds: string[]): Named[] | null {
     const data = this.#mapData[mode];
     return data ? findItemMaps(data, itemIds) : null;
+  }
+
+  getItemInfo(mode: Mode, itemIds: string[]): ItemInfo {
+    const data = this.#mapData[mode];
+    return data ? findItemInfo(data, itemIds) : { pictures: {}, wikiLinks: {} };
   }
 
   async getWikiPage(mode: Mode, questId: string): Promise<string> {
