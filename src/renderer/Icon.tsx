@@ -14,6 +14,9 @@ const ICONS = {
   turnRight: "M20 4v6h-6M19.4 10A8 8 0 1 0 20 14",
   previous: "M15 5l-7 7 7 7",
   next: "M9 5l7 7-7 7",
+  down: "M5 9l7 7 7-7",
+  check: "M4 12.5l5 5L20 6.5",
+  bag: "M5 8h14v12H5zM9 8V6a3 3 0 0 1 6 0v2M9 13h6",
   close: "M6 6l12 12M18 6 6 18",
 };
 export type IconName = keyof typeof ICONS;

@@ -16,8 +16,8 @@ import { getData } from "./tarkov-api.mjs";
 /** @typedef {{ kind: "mode", time: string, mode: Mode }} ModeEvent */
 /** The game started loading a map. The scene is its file, for example "maps/customs_preset.bundle". */
 /** @typedef {{ kind: "map", time: string, scene: string }} MapEvent */
-/** @typedef {{ kind: "quest", time: string, taskId: string, status: QuestStatus }} QuestEvent */
-/** @typedef {{ taskId: string, status: QuestStatus, mode: Mode, time: string }} QuestChange */
+/** @typedef {{ kind: "quest", time: string, taskId: string, traderId: string, status: QuestStatus }} QuestEvent */
+/** @typedef {{ taskId: string, traderId: string, status: QuestStatus, mode: Mode, time: string }} QuestChange */
 
 const POLL_MS = 1000;
 const HEADER = /^(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{3})[^|]*\|(.*)$/;
@@ -66,15 +66,16 @@ export class LogParser {
 
 /** @param {string} time @param {string} json @returns {QuestEvent | null} */
 function parseQuestMessage(time, json) {
-  let message;
+  let message, dialogId;
   try {
-    message = JSON.parse(json)?.message;
+    ({ message, dialogId } = JSON.parse(json) ?? {});
   } catch {
     return null; // One malformed entry must not stop the watcher.
   }
   const status = QUEST_STATUS[message?.type];
   const taskId = typeof message?.templateId === "string" ? message.templateId.split(" ")[0] : "";
-  return status && taskId ? { kind: "quest", time, taskId, status } : null;
+  // The chat a quest message arrives in is the one with the trader who gave it.
+  return status && taskId ? { kind: "quest", time, taskId, traderId: String(dialogId ?? ""), status } : null;
 }
 
 /** Reads whatever has been appended to one file since the last call. */
@@ -209,13 +210,13 @@ export class QuestWatcher extends EventEmitter {
   }
 
   /** @param {QuestEvent} event @param {Mode} mode @returns {QuestChange[]} */
-  #apply({ taskId, status, time }, mode) {
+  #apply({ taskId, traderId, status, time }, mode) {
     const quests = this.#quests.get(mode) ?? new Map();
     this.#quests.set(mode, quests);
     const known = quests.get(taskId);
     // A later repeat still counts: it can override a manual correction made in between.
     if (known?.status === status && known.time >= time) return [];
-    const change = { taskId, status, mode, time };
+    const change = { taskId, traderId, status, mode, time };
     quests.set(taskId, change);
     return [change];
   }

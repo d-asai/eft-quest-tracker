@@ -44,7 +44,12 @@ export class Tracker extends EventEmitter {
   state(): AppState {
     const watcher = this.#watcher;
     const mode = (name: Mode) => ({
-      ...buildModeState(watcher?.all(name) ?? [], this.store.data.modes[name], (taskId) => findTask(this.#tasks, { mode: name, taskId })),
+      ...buildModeState(
+        watcher?.all(name) ?? [],
+        this.store.data.modes[name],
+        (taskId) => findTask(this.#tasks, { mode: name, taskId }),
+        (traderId) => [...(this.#tasks[name]?.values() ?? [])].find((task) => task.trader.id === traderId)?.trader,
+      ),
       hasTasks: this.#tasks[name] !== undefined,
     });
 

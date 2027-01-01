@@ -43,7 +43,7 @@ export function ObjectiveList({ mode, questId, objectives, mapName, isLit, onHov
   );
 }
 
-function withoutMap(description: string, mapName: string | undefined): string {
+export function withoutMap(description: string, mapName: string | undefined): string {
   const ending = ` on ${mapName}`;
   return description.endsWith(ending) ? description.slice(0, -ending.length) : description;
 }

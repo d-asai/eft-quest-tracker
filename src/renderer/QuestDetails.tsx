@@ -81,7 +81,10 @@ export function QuestDetails({ mode, quest, state, pinned, onPin, onShow }: Prop
             <div>
               <strong>{state.hasTasks ? "No details for this quest" : "Waiting for the quest data"}</strong>
               {state.hasTasks && (
-                <p>tarkov.dev does not list it. It may be a daily or weekly task, or too new. You can see what to do in the game, and mark it here when it is done.</p>
+                <p>
+                  This is {quest.trader ? `a quest from ${quest.trader}` : "a quest"} that tarkov.dev does not list yet, often because it is new. You can see what to do in the game. It leaves this list
+                  by itself when you finish it.
+                </p>
               )}
               <p className="muted">
                 Quest ID <code>{quest.id}</code>

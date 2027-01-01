@@ -11,7 +11,7 @@ const details = {
     { id: "o2", type: "shoot", description: "Fight", optional: true, count: 5, maps: [{ id: "customs", name: "Customs" }, { id: "woods", name: "Woods" }] },
   ],
 };
-const started = (taskId: string, time: string) => ({ taskId, status: "started" as const, mode: "regular" as const, time });
+const started = (taskId: string, time: string, traderId = "") => ({ taskId, traderId, status: "started" as const, mode: "regular" as const, time });
 
 test("combines logged quests, corrections and ticks", () => {
   const state = buildModeState(
@@ -37,7 +37,7 @@ test("combines logged quests, corrections and ticks", () => {
 
 test("quests completed in the log are not listed as corrections", () => {
   const state = buildModeState(
-    [{ taskId: "q", status: "finished", mode: "regular", time: "2026-12-10 12:00" }],
+    [{ taskId: "q", traderId: "", status: "finished", mode: "regular", time: "2026-12-10 12:00" }],
     { wipeDate: "", quests: { q: { status: "removed", time: "2026-12-10 11:00" } }, objectives: {}, packed: {} },
     () => details,
   );
@@ -68,5 +68,16 @@ test("says what it took to get a quest, and leaves out quests tarkov.dev does no
     "Prapor loyalty level 2",
     "Fence reputation -1 or less",
     "B accepted or completed",
+  ]);
+});
+
+test("takes the trader of an unlisted quest from the log", () => {
+  const trader = { name: "Skier", imageLink: "https://assets.tarkov.dev/skier.webp" };
+  const saved = { wipeDate: "", quests: {}, objectives: {}, packed: {} };
+  const logged = [started("new", "2026-12-10 10:00", "skier"), started("unknown", "2026-12-10 09:00", "someone")];
+  const { active } = buildModeState(logged, saved, () => undefined, (id) => (id === "skier" ? trader : undefined));
+  expect(active.map((quest) => [quest.name, quest.trader, quest.traderImage])).toEqual([
+    [null, "Skier", trader.imageLink],
+    [null, "", ""],
   ]);
 });

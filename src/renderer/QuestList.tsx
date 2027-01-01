@@ -87,7 +87,7 @@ export function QuestList({ mode, active, hasTasks, corrected, selectedId, pinne
                 <span className="quest-name">{questName(quest)}</span>
                 <span className="quest-progress">{progress(quest)}</span>
                 <span className="muted">
-                  {[quest.trader, quest.maps.map((entry) => entry.name).join(", ")].filter(Boolean).join(" · ") || (hasTasks ? "Not listed on tarkov.dev yet" : "Waiting for the quest data")}
+                  {[quest.trader, quest.name === null ? (hasTasks ? "not listed on tarkov.dev yet" : "waiting for the quest data") : quest.maps.map((entry) => entry.name).join(", ")].filter(Boolean).join(" · ")}
                 </span>
                 <Uses uses={uses.get(quest.id)} isDone={(id) => quest.objectives.some((objective) => objective.id === id && objective.done)} />
               </button>

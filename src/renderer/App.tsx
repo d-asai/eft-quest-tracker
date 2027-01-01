@@ -102,6 +102,11 @@ export function App() {
     setView("quests");
     setAdding(true);
   };
+  const openQuest = (id: string) => {
+    setView("quests");
+    setSelectedId(id);
+    setAdding(false);
+  };
   const noQuests = <NoQuests mode={mode} otherMode={otherMode} onSwitch={setMode} onAdd={addQuest} />;
 
   return (
@@ -179,7 +184,7 @@ export function App() {
           ) : !state.logsDir && active.length === 0 && !adding ? (
             <Welcome searching={state.searching} onAdd={() => setAdding(true)} />
           ) : view === "checklist" ? (
-            <ChecklistView key={mode} mode={mode} state={state.modes[mode]} raid={raid} onRaid={setRaid} noQuests={noQuests} />
+            <ChecklistView key={mode} mode={mode} state={state.modes[mode]} raid={raid} onRaid={setRaid} onQuest={openQuest} noQuests={noQuests} />
           ) : (
             <SplitView>
               <QuestList

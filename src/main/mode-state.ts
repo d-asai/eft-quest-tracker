@@ -8,6 +8,7 @@ export function buildModeState(
   logged: QuestChange[],
   saved: ModeData,
   findDetails: (questId: string) => any,
+  findTrader: (traderId: string) => any = () => undefined,
 ): Omit<ModeState, "hasTasks"> {
   const log = new Map(logged.map((change) => [change.taskId, change]));
   const active: Quest[] = [];
@@ -20,12 +21,14 @@ export function buildModeState(
     if (!list) continue;
 
     const details = findDetails(id);
+    // The log names the trader, also for quests that tarkov.dev does not list.
+    const trader = details?.trader ?? findTrader(log.get(id)?.traderId ?? "");
     const ticks = saved.objectives[id] ?? {};
     list.push({
       id,
       name: details?.name ?? null,
-      trader: details?.trader.name ?? "",
-      traderImage: details?.trader.imageLink ?? "",
+      trader: trader?.name ?? "",
+      traderImage: trader?.imageLink ?? "",
       image: details?.taskImageLink ?? "",
       wikiLink: details?.wikiLink ?? "",
       maps: uniqueById((details?.objectives ?? []).flatMap((o: any) => o.maps)),

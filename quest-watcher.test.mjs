@@ -8,7 +8,7 @@ import { LogParser, QuestWatcher, findTask, thingsToBring } from "./quest-watche
 // Synthetic entries. The redacted sample in fixtures/ is from a real game log (1.4.0.0).
 const quest = (time, type, id) =>
   `2026-12-29 ${time} +00:00|Info|push-notifications|Got notification | ChatMessageReceived\r\n` +
-  JSON.stringify({ type: "new_message", message: { type, templateId: `${id} description`, text: "héllo {}" } }, null, 2).replaceAll("\n", "\r\n") +
+  JSON.stringify({ type: "new_message", dialogId: "trader", message: { type, templateId: `${id} description`, text: "héllo {}" } }, null, 2).replaceAll("\n", "\r\n") +
   "\r\n";
 const mode = (time, name) => `2026-12-29 ${time} +00:00|Info|application|Session mode: ${name}\r\n`;
 
@@ -35,7 +35,7 @@ test("parses an entry split at any point", () => {
   for (let i = 0; i <= text.length; i++) {
     const parser = new LogParser();
     assert.deepEqual([...parser.push(text.slice(0, i)), ...parser.push(text.slice(i))], [
-      { kind: "quest", time: "2026-12-29 10:00:00.000", taskId: "q1", status: "started" },
+      { kind: "quest", time: "2026-12-29 10:00:00.000", taskId: "q1", traderId: "trader", status: "started" },
     ]);
   }
 });
@@ -61,7 +61,7 @@ test("replays history, keeps modes apart, then reports live changes", async (t) 
 
   let change = nextChange(watcher);
   await appendFile(one.notes, quest("09:50:00.000", 12, "q3"));
-  assert.deepEqual(await change, { taskId: "q3", status: "finished", mode: "pve", time: "2026-12-29 09:50:00.000" });
+  assert.deepEqual(await change, { taskId: "q3", traderId: "trader", status: "finished", mode: "pve", time: "2026-12-29 09:50:00.000" });
 
   // Game restart: a new folder appears (and 10-00 must sort after 9-00).
   change = nextChange(watcher);
@@ -136,9 +136,10 @@ test("reads a redacted sample from a real game log", async () => {
     { kind: "mode", time: "2026-01-01 10:00:00.000", mode: "regular" },
   ]);
   const taskId = "5a27bb1e86f7741f27621b7e";
+  const traderId = "000000000000000000000002";
   assert.deepEqual(new LogParser().push(await sample("push-notifications")), [
-    { kind: "quest", time: "2026-01-01 10:01:00.000", taskId, status: "started" },
-    { kind: "quest", time: "2026-01-01 10:02:00.000", taskId, status: "finished" },
+    { kind: "quest", time: "2026-01-01 10:01:00.000", taskId, traderId, status: "started" },
+    { kind: "quest", time: "2026-01-01 10:02:00.000", taskId, traderId, status: "finished" },
   ]);
 });
 

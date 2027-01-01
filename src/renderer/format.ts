@@ -7,7 +7,7 @@ export const MODE_NAMES: Record<Mode, string> = { regular: "PvP", pve: "PvE", se
 export const releaseUrl = (version: string) => `https://github.com/d-asai/eft-quest-tracker/releases/tag/v${version}`;
 
 export function questName(quest: Quest): string {
-  return quest.name ?? `Quest …${quest.id.slice(-6)}`;
+  return quest.name ?? `${quest.trader ? `${quest.trader} quest` : "Quest"} …${quest.id.slice(-6)}`;
 }
 
 /** Counts required objectives only. */

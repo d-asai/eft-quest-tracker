@@ -3,7 +3,6 @@ import { version } from "../../package.json";
 import { MODES, type AppState, type UpdateState } from "../shared/types";
 import { iconUrl } from "./app-icon";
 import { MODE_NAMES, releaseUrl } from "./format";
-import { Preview } from "./Preview";
 import { ACCENTS, BACKGROUNDS, DEFAULT_THEME, ICONS, parseColour, TEXT_SIZES, type Theme } from "./theme";
 
 interface Props {
@@ -85,7 +84,6 @@ export function SettingsView({ state, update, theme, onTheme, section, onSection
         </section>
         )}
         {section === "appearance" && (
-          <>
         <section className="panel" aria-label="Appearance">
           <h2 className="panel-head">appearance</h2>
           <div className="panel-body">
@@ -147,8 +145,6 @@ export function SettingsView({ state, update, theme, onTheme, section, onSection
             </div>
           </div>
         </section>
-            <Preview theme={theme} />
-          </>
         )}
         {section === "updates" && (
         <section className="panel" aria-label="Updates">

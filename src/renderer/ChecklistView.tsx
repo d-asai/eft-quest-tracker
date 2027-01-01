@@ -1,18 +1,20 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Raid } from "./App";
 import mapConfigs from "../data/maps.json";
 import { buildChecklist, isAnyMap, isOnMap, type ChecklistEntry, type EntryKind } from "../shared/checklist";
 import type { MapConfig } from "../shared/map-geometry";
 import { bossRef, buildMarkers, extractRef, lootEntries, objectiveRef, questRef, type MapMarker } from "../shared/markers";
-import type { MapSpots, Mode, ModeState, Named, Objective, Quest } from "../shared/types";
-import { Chip } from "./Chip";
+import type { ItemPicture, MapSpots, Mode, ModeState, Named, Objective, Quest } from "../shared/types";
+import { Chip, questColour } from "./Chip";
 import { EmptyState } from "./EmptyState";
 import { Entry, PURPOSE, setHave } from "./Entry";
 import { questName } from "./format";
+import { GameImage } from "./GameImage";
+import { Icon } from "./Icon";
 import { ItemSlot } from "./ItemSlot";
 import { MapInfo } from "./MapInfo";
 import { MapPane } from "./MapPane";
-import { ObjectiveList } from "./ObjectiveList";
+import { ObjectiveList, withoutMap } from "./ObjectiveList";
 import { useSaved } from "./saved";
 
 interface Props {
@@ -20,6 +22,8 @@ interface Props {
   state: ModeState;
   raid: Raid;
   onRaid(raid: Raid): void;
+  /** Opens the page of a quest. */
+  onQuest(questId: string): void;
   /** Shown instead of the map when this mode has no active quests. */
   noQuests: ReactNode;
 }
@@ -36,7 +40,7 @@ const BRING_GROUPS: [EntryKind, string][] = [
 /** Nothing is under the mouse. Always the same list, so that setting it again changes nothing. */
 const NO_REFS: readonly string[] = [];
 
-export function ChecklistView({ mode, state, raid, onRaid, noQuests }: Props) {
+export function ChecklistView({ mode, state, raid, onRaid, onQuest, noQuests }: Props) {
   const [tab, setTab] = useState<Tab>("quests");
   const maps = mapsWithQuests(state.active);
   // A quest can also lead to a map that only has items for it.
@@ -46,7 +50,7 @@ export function ChecklistView({ mode, state, raid, onRaid, noQuests }: Props) {
   return (
     <main className="checklist">
       {map ? (
-        <RaidPlan key={`${map.id}/${raid.questId}`} mode={mode} state={state} maps={maps} map={map} questId={raid.questId} onRaid={onRaid} tab={tab} onTab={setTab} noQuests={noQuests} />
+        <RaidPlan key={`${map.id}/${raid.questId}`} mode={mode} state={state} maps={maps} map={map} questId={raid.questId} onRaid={onRaid} onQuest={onQuest} tab={tab} onTab={setTab} noQuests={noQuests} />
       ) : state.active.length === 0 ? (
         noQuests
       ) : (
@@ -66,12 +70,13 @@ interface RaidPlanProps {
   /** The quest to point out at first. */
   questId: string | null;
   onRaid(raid: Raid): void;
+  onQuest(questId: string): void;
   tab: Tab;
   onTab(tab: Tab): void;
   noQuests: ReactNode;
 }
 
-function RaidPlan({ mode, state, maps, map, questId, onRaid, tab, onTab, noQuests }: RaidPlanProps) {
+function RaidPlan({ mode, state, maps, map, questId, onRaid, onQuest, tab, onTab, noQuests }: RaidPlanProps) {
   const [selected, setSelected] = useState<string | null>(questId && questRef(questId));
   /** The quest whose objectives are shown. It stays open while one of its items is selected. */
   const [openId, setOpenId] = useState(questId);
@@ -88,11 +93,10 @@ function RaidPlan({ mode, state, maps, map, questId, onRaid, tab, onTab, noQuest
   const packed = list.bring.filter((entry) => entry.have);
   const loot = lootEntries(list);
   const needsOf = (quest: Quest) => loot.filter((entry) => entry.quests.some(({ id }) => id === quest.id));
-  const spawnsHere = (entry: ChecklistEntry) => !entry.have && spots?.spawns.some((spawn) => entry.items.some(({ id }) => id === spawn.itemId));
 
   // Every active quest is in exactly one of these four.
   const others = state.active.filter((quest) => !list.quests.includes(quest));
-  const itemsHere = others.filter((quest) => needsOf(quest).some(spawnsHere));
+  const itemsHere = others.filter((quest) => needsOf(quest).some((entry) => !entry.have && hasSpawn(spots, entry)));
   const openMaps = (quest: Quest) => uniqueMaps(quest.objectives.filter((objective) => !objective.done).flatMap((objective) => objective.maps));
   const otherMaps = others.filter((quest) => !itemsHere.includes(quest) && openMaps(quest).length > 0);
   const noMap = others.filter((quest) => !itemsHere.includes(quest) && !otherMaps.includes(quest));
@@ -165,39 +169,51 @@ function RaidPlan({ mode, state, maps, map, questId, onRaid, tab, onTab, noQuest
         onHover={(ref) => setHovered(ref === null ? NO_REFS : [ref])}
         onOpen={() => selectQuest(quest.id === openId ? null : questRef(quest.id))}
         onSelect={select}
+        onQuest={() => onQuest(quest.id)}
       />
     );
   };
   const blocks = (title: string, quests: Quest[], objectives: (quest: Quest) => Objective[]) =>
     quests.length > 0 && (
-      <>
-        <GroupHead title={title} count={quests.length} />
+      <Group title={title} count={quests.length} reveal={quests.some(({ id }) => id === openId)}>
         {quests.map((quest) => block(quest, objectives(quest)))}
-      </>
+      </Group>
     );
   const here = (quest: Quest) => quest.objectives.filter((objective) => isOnMap(objective, map.id));
 
   return (
     <div className={sidebar || !config ? "raid-plan" : "raid-plan map-only"}>
-      <section className="panel" aria-label="Checklist">
-        <select
-          className="map-picker"
-          aria-label="Map"
-          value={map.id}
-          onChange={(event) => onRaid({ map: maps.find(({ id }) => id === event.target.value)!, questId: null })}
-        >
-          {maps.map(({ id, name, quests }) => (
-            <option key={id} value={id}>
-              {name} ({quests})
-            </option>
-          ))}
-        </select>
-        <div className="panel-head plan-tabs">
+      <section className="panel plan" aria-label="Checklist">
+        <div className="map-choice">
+          <Icon name="map" />
+          <strong>{map.name}</strong>
+          <span className="muted">{countOf(maps.find(({ id }) => id === map.id)?.quests ?? 0, "quest")}</span>
+          <Icon name="down" />
+          {/* Covers the whole row, and is only seen once it opens. */}
+          <select
+            className="map-picker"
+            aria-label="Map"
+            value={map.id}
+            onChange={(event) => onRaid({ map: maps.find(({ id }) => id === event.target.value)!, questId: null })}
+          >
+            {maps.map(({ id, name, quests }) => (
+              <option key={id} value={id}>
+                {name} ({quests})
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="plan-tabs">
           <button className="tab" aria-pressed={tab === "quests"} onClick={() => onTab("quests")}>
             Quests <span className="count">{list.quests.length}</span>
           </button>
           <button className="tab" aria-pressed={tab === "items"} onClick={() => onTab("items")}>
-            Items
+            Items{" "}
+            {list.bring.length > 0 && (
+              <span className="count" title="Packed so far">
+                {packed.length}/{list.bring.length}
+              </span>
+            )}
           </button>
           <button className="tab" aria-pressed={tab === "info"} onClick={() => onTab("info")}>
             Map info
@@ -247,15 +263,16 @@ function RaidPlan({ mode, state, maps, map, questId, onRaid, tab, onTab, noQuest
             noQuests
           ) : (
             <>
+              {list.bring.length > 0 && <BringBar entries={list.bring.filter((entry) => !entry.have)} spots={spots} onOpen={() => onTab("items")} />}
               {list.quests.length + itemsHere.length === 0 && <p className="muted">None of your active quests has anything to do on {map.name}.</p>}
               {blocks("On the map", placed, here)}
               {blocks(config ? `Anywhere on ${map.name}` : `To do on ${map.name}`, anywhere, here)}
               {blocks(`Items to look for on ${map.name}`, itemsHere, (quest) => quest.objectives.filter(isAnyMap))}
               {otherMaps.length > 0 && (
-                <details className="more">
-                  <summary>On other maps ({otherMaps.length})</summary>
+                <Group title="On other maps" count={otherMaps.length} folded>
                   {otherMaps.map((quest) => (
                     <div key={quest.id} className="elsewhere">
+                      <GameImage className="face" source={quest.traderImage} />
                       <strong className="entry-name">{questName(quest)}</strong>
                       <div className="where">
                         {openMaps(quest).map((other) => (
@@ -266,13 +283,12 @@ function RaidPlan({ mode, state, maps, map, questId, onRaid, tab, onTab, noQuest
                       </div>
                     </div>
                   ))}
-                </details>
+                </Group>
               )}
               {noMap.length > 0 && (
-                <details className="more">
-                  <summary>Not tied to a map ({noMap.length})</summary>
+                <Group title="Not tied to a map" count={noMap.length} folded reveal={noMap.some(({ id }) => id === openId)}>
                   {noMap.map((quest) => block(quest, quest.objectives.filter(isAnyMap)))}
-                </details>
+                </Group>
               )}
             </>
           )}
@@ -325,13 +341,66 @@ function useSpots(mode: Mode, mapId: string, itemIds: string): MapSpots | null {
   return spots;
 }
 
-function GroupHead({ title, count }: { title: string; count: number }) {
+interface GroupProps {
+  title: string;
+  count: number;
+  /** Starts folded away. */
+  folded?: boolean;
+  /** Unfolds it, because something in it was chosen on the map. */
+  reveal?: boolean;
+  children: ReactNode;
+}
+
+function Group({ title, count, folded = false, reveal = false, children }: GroupProps) {
+  const box = useRef<HTMLDetailsElement>(null);
+  // Before the chosen quest scrolls itself into view.
+  useLayoutEffect(() => {
+    if (reveal) box.current!.open = true;
+  }, [reveal]);
   return (
-    <h3 className="group-head">
-      {title} <span className="count">{count}</span>
-    </h3>
+    <details ref={box} className={folded ? "group more" : "group"} open={!folded}>
+      <summary>
+        <Icon name="down" /> {title} <span className="count">{count}</span>
+      </summary>
+      {children}
+    </details>
   );
 }
+
+/** Whether it lies around somewhere on this map. */
+const hasSpawn = (spots: MapSpots | null, entry: ChecklistEntry) => spots?.spawns.some((spawn) => entry.items.some(({ id }) => id === spawn.itemId)) ?? false;
+
+const MAX_PICTURES = 5;
+/** On a quest card, beside its name. */
+const MAX_ON_CARD = 3;
+
+/** What is still missing for this map, at a glance. Leads to the items. */
+function BringBar({ entries, spots, onOpen }: { entries: ChecklistEntry[]; spots: MapSpots | null; onOpen(): void }) {
+  return (
+    <button className={entries.length > 0 ? "bring" : "bring done"} onClick={onOpen}>
+      <Icon name={entries.length > 0 ? "bag" : "check"} />
+      <strong>{entries.length > 0 ? `Bring ${countOf(entries.length, "item")}` : "Everything is packed"}</strong>
+      <ItemPictures entries={entries} spots={spots} />
+      <Icon name="next" />
+    </button>
+  );
+}
+
+function ItemPictures({ entries, spots, max = MAX_PICTURES }: { entries: ChecklistEntry[]; spots: MapSpots | null; max?: number }) {
+  if (entries.length === 0) return null;
+  return (
+    <span className="item-pictures">
+      {entries.slice(0, max).map((entry) => (
+        <span key={entry.id} title={entry.label}>
+          <GameImage className="item-picture" source={spots?.pictures[entry.items[0]?.id ?? ""]?.url ?? ""} />
+        </span>
+      ))}
+      {entries.length > max && <span className="muted">+{entries.length - max}</span>}
+    </span>
+  );
+}
+
+const countOf = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`;
 
 interface QuestBlockProps {
   mode: Mode;
@@ -351,26 +420,48 @@ interface QuestBlockProps {
   onHover(ref: string | null): void;
   onOpen(): void;
   onSelect(ref: string): void;
+  onQuest(): void;
 }
 
-function QuestBlock({ mode, map, quest, objectives, needs, spots, markers, number, open, selected, hovered, onHover, onOpen, onSelect }: QuestBlockProps) {
+function QuestBlock({ mode, map, quest, objectives, needs, spots, markers, number, open, selected, hovered, onHover, onOpen, onSelect, onQuest }: QuestBlockProps) {
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (open) box.current!.scrollIntoView({ block: "nearest" });
   }, [open]);
-  const left = objectives.filter((objective) => !objective.done).length;
-  const missing = needs.filter((entry) => !entry.have).length;
-  const summary = [quest.trader, left > 0 && `${left} to do`, missing > 0 && `${missing} ${missing === 1 ? "item" : "items"}`];
+  const left = objectives.filter((objective) => !objective.done);
+  // Required ones first, because those finish the quest.
+  const next = left.find((objective) => !objective.optional) ?? left[0];
+  const missing = needs.filter((entry) => !entry.have);
+  const nextStep = () => {
+    if (next) return withoutMap(next.description, map.name) || "Objective without a description";
+    const here = missing.find((entry) => hasSpawn(spots, entry));
+    const item = here ?? missing[0];
+    if (item) return `${item.kind === "handIn" && !here ? "Hand in" : "Find"} ${item.label}`;
+    return quest.name === null ? "Not listed on tarkov.dev yet" : "Nothing left to do";
+  };
 
   const ref = questRef(quest.id);
-  const looks = ["quest-block", open && "selected", hovered.includes(ref) && "lit"];
+  const looks = ["quest-block", number !== undefined && questColour(number), open && "selected", hovered.includes(ref) && "lit"];
 
   return (
     <div ref={box} className={looks.filter(Boolean).join(" ")} onMouseEnter={() => onHover(ref)} onMouseLeave={() => onHover(null)}>
       <button className="quest-head" aria-expanded={open} onClick={onOpen}>
-        {number === undefined ? <span className="chip none" /> : <Chip number={number} />}
+        <span className="quest-mark">
+          <GameImage className="face" source={quest.traderImage} />
+          {number !== undefined && <Chip number={number} />}
+        </span>
         <strong className="entry-name">{questName(quest)}</strong>
-        <span className="muted">{summary.filter(Boolean).join(" · ")}</span>
+        <span className="card-side">
+          {!open && <ItemPictures entries={missing} spots={spots} max={MAX_ON_CARD} />}
+          <Icon name="down" />
+        </span>
+        {open ? (
+          <span className="muted">{[quest.trader, left.length > 0 && `${left.length} to do`].filter(Boolean).join(" · ")}</span>
+        ) : (
+          <span className="next">
+            {nextStep()} {left.length > 1 && <span className="muted">+{left.length - 1} more</span>}
+          </span>
+        )}
       </button>
       {open && (
         <div className="quest-body">
@@ -397,6 +488,7 @@ function QuestBlock({ mode, map, quest, objectives, needs, spots, markers, numbe
                   entry={entry}
                   spots={spots}
                   markers={markers}
+                  picture={spots?.pictures[entry.items[0]?.id ?? ""] ?? null}
                   selected={selected === entry.id}
                   lit={hovered.includes(entry.id)}
                   onSelect={() => onSelect(entry.id)}
@@ -406,6 +498,9 @@ function QuestBlock({ mode, map, quest, objectives, needs, spots, markers, numbe
               ))}
             </ul>
           )}
+          <button className="link" onClick={onQuest}>
+            Guide and details
+          </button>
         </div>
       )}
     </div>
@@ -418,6 +513,8 @@ interface MapEntryProps {
   entry: ChecklistEntry;
   spots: MapSpots | null;
   markers: MapMarker[];
+  /** Set where the row has a picture. Null when there is none to show. */
+  picture?: ItemPicture | null;
   selected?: boolean;
   lit?: boolean;
   /** Set where clicking the name shows the entry on the map. */

@@ -58,7 +58,7 @@ input[type="checkbox"] {
 input[type="checkbox"]:checked::before { content: ""; width: 12px; height: 12px; background: var(--accent-text); clip-path: polygon(8% 52%, 22% 38%, 40% 58%, 78% 12%, 92% 25%, 41% 84%); }
 
 /* Capitals, as in the game's own menus */
-.brand, .panel-head, .group-head, .section-head h2, header .tab, .preview .tab, .plan-tabs .tab, .settings nav .tab, .rail button { text-transform: uppercase; letter-spacing: 0.025em; }
+.brand, .panel-head, .group-head, .section-head h2, header .tab, .plan-tabs .tab, .settings nav .tab, .rail button { text-transform: uppercase; letter-spacing: 0.025em; }
 
 /* Window frame */
 .app { height: 100vh; display: flex; flex-direction: column; }
@@ -187,14 +187,6 @@ progress::-webkit-progress-value { background: var(--accent-text); transition: w
 .settings-page { min-height: 0; overflow-y: auto; display: flex; flex-wrap: wrap; align-content: flex-start; align-items: flex-start; gap: 10px; }
 .settings-page > .panel { flex: 1 1 300px; max-width: 640px; }
 .settings h3 { margin: 8px 0 0; font-size: calc(13.5 * var(--px)); font-weight: 600; color: var(--bright); }
-.preview-app { background: var(--ground); }
-.preview-head { display: flex; align-items: center; height: 40px; padding: 0 10px; background: var(--deep); border-bottom: 1px solid var(--line); }
-.preview-head img { width: 24px; height: 24px; margin-right: 8px; }
-.preview-head .tab { align-self: stretch; display: flex; align-items: center; gap: 6px; }
-.preview .quest { padding-right: 14px; }
-.preview-chip { grid-row: 1 / span 2; display: grid; place-items: center; }
-.preview-body { padding: 14px 12px; }
-.preview .objectives { margin: 6px -12px 0; }
 .settings .panel-body, .welcome .panel-body { display: flex; flex-direction: column; gap: 10px; }
 .settings .actions, .welcome .actions { margin: 4px 0 0; }
 .welcome { margin: auto; width: min(460px, 100% - 20px); }
@@ -218,17 +210,24 @@ input[type="color"] { width: 34px; padding: 2px; cursor: pointer; }
 
 /* Pre-raid checklist */
 .checklist { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-.raid-plan { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(280px, 340px) 1fr; gap: 10px; padding: 10px; }
+.raid-plan { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(280px, min(calc(360 * var(--px)), 42vw)) 1fr; gap: 10px; padding: 10px; }
 .raid-plan.map-only { grid-template-columns: 1fr; }
 .raid-plan.map-only > :first-child { display: none; }
-.map-picker { flex: none; height: 44px; margin: 0; padding: 0 10px; border: 0; border-bottom: 1px solid var(--line); background: var(--head); color: var(--bright); font-size: calc(17 * var(--px)); cursor: pointer; }
+.plan { background: var(--ground); }
+.map-choice { position: relative; flex: none; display: flex; align-items: center; gap: 10px; height: 48px; padding: 0 12px; background: var(--head); }
+.map-choice:hover { background: var(--picked); }
+.map-choice:focus-within { outline: 2px solid var(--accent-text); outline-offset: -2px; }
+.map-choice .icon { color: var(--count); }
+.map-choice strong { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: calc(18 * var(--px)); color: var(--bright); }
+.map-picker { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
 .map-picker option { font-size: calc(14 * var(--px)); background: var(--panel); }
-.map-picker:focus-visible { outline-offset: -2px; }
-.plan-tabs { display: flex; padding: 0; }
-.plan-tabs .tab { min-height: 29px; }
+/* Three equal parts of the whole width */
+.plan-tabs { flex: none; display: grid; grid-template-columns: repeat(3, 1fr); background: var(--head); border-block: 1px solid var(--line); }
+.plan-tabs .tab { min-height: 36px; padding: 0 4px; }
 .section-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; min-height: 26px; }
 .panel-body > .section-head:not(:first-child) { margin-top: 24px; }
 .panel-body > .muted { margin-top: 2px; }
+.plan .section-head h2 { font-size: calc(15 * var(--px)); text-transform: none; letter-spacing: 0; }
 .group-head { display: flex; justify-content: space-between; margin: 14px -12px 0; padding: 5px 12px; background: var(--head); font-size: calc(13 * var(--px)); font-weight: 600; }
 .group-head .count { font-weight: 500; }
 .entry { display: grid; grid-template-columns: auto 1fr auto; gap: 0 10px; margin: 0 -12px; padding: var(--row) 12px; border-top: 1px solid var(--line); }
@@ -265,33 +264,55 @@ input[type="color"] { width: 34px; padding: 2px; cursor: pointer; }
 .slot input { position: absolute; left: 4px; bottom: 3px; z-index: 2; width: 15px; height: 15px; margin: 0; }
 .picked { position: sticky; bottom: 0; z-index: 3; margin: 8px 0 4px; border: 1px solid var(--edge); background: var(--head); box-shadow: 0 -6px 14px #0008; }
 .picked .entry { margin: 0; padding: 8px 10px; border: 0; }
-/* One row for each quest. The open one shows what to do. */
-.quest-block { margin: 0 -12px; border-bottom: 1px solid var(--line); }
-.quest-head { width: 100%; display: grid; grid-template-columns: 24px 1fr; align-items: center; gap: 0 10px; padding: var(--row) 12px; border: 0; background: none; text-align: left; white-space: normal; }
+/* What to bring, above the quests */
+.bring { width: 100%; display: flex; align-items: center; gap: 10px; min-height: 44px; margin-bottom: 4px; padding: 5px 10px; background: color-mix(in srgb, var(--accent), var(--ground) 86%); border-color: color-mix(in srgb, var(--accent), var(--ground) 55%); }
+.bring strong { flex: 1 0 auto; text-align: left; color: var(--bright); }
+.bring > .icon { color: var(--accent-text); }
+.bring.done { background: none; border-color: var(--line); }
+.item-pictures { display: flex; align-items: center; gap: 3px; }
+.item-pictures > span { display: block; }
+/* Leaves out the pictures that do not fit. */
+.bring .item-pictures { flex-wrap: wrap; justify-content: flex-end; height: 24px; overflow: hidden; }
+.item-pictures .item-picture { display: grid; width: 24px; height: 24px; }
+/* A part of the list that folds away */
+.group { margin-top: 12px; }
+.group > summary { display: flex; align-items: center; gap: 6px; padding: 4px 0 6px; cursor: pointer; color: var(--muted); font-size: calc(12.5 * var(--px)); font-weight: 600; }
+.plan .group-head { margin: 14px 0 0; padding: 4px 0 6px; background: none; color: var(--muted); font-size: calc(12.5 * var(--px)); text-transform: none; letter-spacing: 0; }
+.group > summary:hover { color: var(--bright); }
+.group > summary .icon { width: 13px; transform: rotate(-90deg); }
+.group[open] > summary .icon { transform: none; }
+.group > summary .count { margin-left: auto; }
+/* One card for each quest, with an edge in its colour on the map. The open one shows everything to do. */
+.quest-block { --mark: var(--edge); margin-bottom: 6px; background: var(--panel); border: 1px solid var(--line); border-left: 3px solid var(--mark); scroll-margin: 8px 0; }
+.quest-head { width: 100%; display: grid; grid-template-columns: 40px 1fr auto; align-items: center; gap: 1px 10px; padding: var(--row) 10px; border: 0; background: none; text-align: left; white-space: normal; }
 .quest-head:hover { background: var(--head); }
 .quest-head:focus-visible { outline-offset: -2px; }
-.quest-head .chip { grid-row: 1 / span 2; align-self: start; margin-top: 1px; }
-.quest-head .muted { font-size: calc(12 * var(--px)); }
-.quest-block.selected { background: var(--ground); box-shadow: inset 2px 0 var(--bone); }
+.card-side { display: flex; align-items: center; gap: 8px; color: var(--muted); }
+.card-side > .icon { width: 14px; }
+.quest-head[aria-expanded="true"] .card-side > .icon { transform: rotate(180deg); }
+.quest-head .entry-name { color: var(--bright); }
+.quest-head > :is(.next, .muted) { grid-column: 2 / -1; font-size: calc(12.5 * var(--px)); line-height: 1.4; }
+.quest-head .next { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; color: color-mix(in srgb, var(--muted), var(--text) 60%); }
+.quest-mark { position: relative; grid-row: 1 / span 2; align-self: start; width: 36px; height: 36px; }
+.quest-mark .chip { position: absolute; right: -6px; bottom: -6px; }
+.quest-block.selected { border-color: color-mix(in srgb, var(--mark), var(--ground) 45%); border-left-color: var(--mark); }
 .quest-block.selected .quest-head { background: var(--picked); }
-.quest-block.selected .entry-name { color: var(--bright); }
-.quest-body { padding: 0 12px 6px 46px; }
-.quest-body .objectives { margin: 0 -12px 0 -46px; }
-.quest-body .objectives label { padding-left: 46px; }
-.quest-body > .muted { padding-top: 6px; font-size: calc(12 * var(--px)); }
-.panel-body > .group-head:first-child { margin-top: -12px; }
-.needs .entry { margin: 0; padding: 6px 0; }
-.needs .entry.selected { margin: 0 -12px 0 -10px; padding: 6px 12px 6px 10px; }
+.quest-body { padding-bottom: 10px; }
+.quest-body > :is(.muted, .link) { margin: 8px 12px 0; font-size: calc(12.5 * var(--px)); }
+.needs { border-top: 1px solid var(--line); background: var(--ground); }
+.needs .entry { margin: 0; padding: 6px 12px; }
+.needs .entry:first-child { border-top: 0; }
 .needs .entry-name { font-size: calc(13.5 * var(--px)); }
-.needs .about { font-size: calc(12 * var(--px)); }
 .info .entry { grid-template-columns: 32px 1fr auto; align-items: start; }
 .info .face { grid-row: 1 / span 2; }
 .info .face { width: 32px; height: 32px; }
 .info .chip { margin-left: 5px; }
 .info .about { grid-column: 2 / -1; }
-.more { margin-top: 12px; }
-.more > summary { margin-bottom: 8px; cursor: pointer; font-weight: 600; }
-.elsewhere { padding: 8px 0; border-top: 1px solid var(--line); }
+.elsewhere { display: flex; align-items: center; gap: 4px 10px; padding: calc(var(--row) - 2px) 0; border-top: 1px solid var(--line); }
+.elsewhere .face { flex: none; width: 28px; height: 28px; }
+.elsewhere .entry-name { flex: 1 1 45%; }
+.elsewhere .where { flex: 0 1 auto; justify-content: flex-end; gap: 4px; margin: 0; }
+.elsewhere .where button { min-height: 22px; padding: 0 8px; font-size: calc(12 * var(--px)); }
 .where { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }
 .link { min-height: 0; padding: 0; background: none; border: 0; white-space: normal; }
 .link:hover, .link[aria-pressed="true"] { color: var(--bright); }
@@ -346,7 +367,6 @@ input[type="color"] { width: 34px; padding: 2px; cursor: pointer; }
 }
 .pin .chip:has(svg + *), .pin [class*="quest-"]:has(svg) { width: 36px; }
 .chip svg { width: 14px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linejoin: round; stroke-linecap: round; }
-.chip.none { visibility: hidden; }
 .chip:is(.extract, .scavExtract, .boss) { background: #0b0b0d; color: var(--mark); border-color: var(--mark); }
 .chip.extract, .pin-name.extract { --mark: #a9d154; }
 .chip.scavExtract, .pin-name.scavExtract { --mark: #e39a5b; }
